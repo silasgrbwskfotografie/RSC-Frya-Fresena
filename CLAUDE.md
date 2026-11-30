@@ -37,6 +37,8 @@ Betreiber: Silas (Admin). Sprache der Oberfläche, Texte und Antworten: **Deutsc
   Texte: Einstellungen `site_*` (`DEFAULT_SETTINGS`, leer = Platzhalter), Listen als Zeilen „links | rechts“ (`pairs()`: Vorstand, Angebote, Preise).
   Neue Standardtexte für bestehende Server: `SITE_TEXTS_VERSION` erhöhen (füllt nur leere Felder).
   Kontaktformular `POST /kontakt` -> `contact_requests` (Anliegen `CONTACT_TOPICS` in server.py, website.py und `01-grundlagen.js` gleich halten, Vorauswahl `?anliegen=probestunde|mitgliedschaft|einstellplatz|frage`).
+  Probereiten: Anliegen Probestunde mit Termin (`trial_pick` in website.py, `trial_book`) -> `trial_signups` (Bereich unterricht|mitglieder), Angebote und Zeiten
+  in der Einstellung `trial_config` (`trial_config`, `trial_slots`, `TRIAL_WEEKS`, Hub-Seite `33-probereiten.js`, API `/api/trial`), Löschung 12 Monate nach dem Termin.
   Newsletter mit Double-Opt-In wie gehabt (`public_newsletter`, `nl_*`).
   **Suchmaschinen**: `site_noindex` = 1 (Standard, vorläufige Domain) setzt auf jeder Seite `noindex, nofollow`, `robots.txt` sperrt alles, die Sitemap ist leer.
   Abschaltbar im Hub unter Webseite > Texte > Suchmaschinen. Strukturierte Daten (`org_ld` SportsOrganization, `event_ld`) nur ohne noindex.

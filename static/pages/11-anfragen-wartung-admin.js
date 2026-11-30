@@ -15,7 +15,7 @@ App.pages.contacts = async (view) => {
         <label class="check"><input type="checkbox" id="ct_done" ${showDone ? 'checked' : ''}> erledigte zeigen</label></div>
       ${simpleTable(['Eingang', 'Anliegen', 'Name', 'Kontakt', 'Status'], rows.map(r => ({ id: r.id, cells: [
         `<span class="small">${fmtStamp(r.created)}</span>`, esc(r.source || ''),
-        `<b>${esc(r.name || '')}</b>${r.age || r.experience ? `<div class="small">${esc([r.age ? 'Alter ' + r.age : '', r.experience].filter(Boolean).join(', '))}</div>` : ''}<div class="muted small">${esc((r.message || '').slice(0, 90))}${(r.message || '').length > 90 ? ' ...' : ''}</div>`,
+        `<b>${esc(r.name || '')}</b>${r.age || r.experience || r.parent_name ? `<div class="small">${esc([r.parent_name ? 'Eltern: ' + r.parent_name : '', r.age ? 'Alter ' + r.age : '', r.experience].filter(Boolean).join(', '))}</div>` : ''}<div class="muted small">${esc((r.message || '').slice(0, 90))}${(r.message || '').length > 90 ? ' ...' : ''}</div>`,
         [r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : '', r.phone ? `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>` : ''].filter(Boolean).join('<br>'),
         `<span class="badge ${r.status === 'Neu' ? 'red' : r.status === 'Erledigt' ? 'ok' : 'warn'}">${esc(r.status || 'Neu')}</span>`] })), 'Keine Anfragen in dieser Ansicht.', 'data-c')}`;
     $$('[data-t]').forEach(b => b.onclick = () => { topic = b.dataset.t; draw(); });
@@ -32,7 +32,7 @@ App.pages.contacts = async (view) => {
 /* Änderungsprotokoll (nur Admins) */
 const TABLE_NAMES = { mail_accounts: 'E-Mails', admin_notes: 'Notizen', hub_plans: 'Planung', media: 'Mediathek', articles: 'News', members: 'Mitglieder', fee_types: 'Beitragsarten',
   fee_payments: 'Beiträge', duties: 'Arbeitsdienste', contact_requests: 'Anfragen', horses: 'Pferde', horse_health: 'Gesundheit', boxes: 'Boxen', boarding_contracts: 'Einsteller',
-  lesson_groups: 'Reitstunden', lesson_participants: 'Teilnahme', lesson_attendance: 'Anwesenheit', arena_bookings: 'Hallenbelegung', events: 'Veranstaltungen',
+  lesson_groups: 'Reitstunden', lesson_participants: 'Teilnahme', lesson_attendance: 'Anwesenheit', arena_bookings: 'Hallenbelegung', trial_signups: 'Probereiten', events: 'Veranstaltungen',
   event_entries: 'Nennungen', event_helpers: 'Helferplan', transactions: 'Buchungen', nl_groups: 'Newsletter-Gruppen', mail_lists: 'Verteiler',
   settings: 'Einstellungen', users: 'Konten', groups: 'Gruppen', backup: 'Backup' };
 

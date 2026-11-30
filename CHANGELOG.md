@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.5
+
+- Probereiten: Beim Anliegen „Probestunde“ im Kontaktformular lässt sich ein freier Termin der nächsten 4 Wochen wählen. Mit Termin ist man direkt angemeldet
+  und bekommt eine Bestätigung per E-Mail (Termin und Ort aus der Anschrift), ohne Termin bleibt es eine normale Anfrage.
+- Hub > Unterricht > Probereiten: Anmeldungen mit Status und Notiz, dazu Angebote und Zeiten frei anlegen (vorgeschlagen: Probestunde Reiten, Voltigieren,
+  ohne Zeiten), gesperrte Tage und Plätze pro Termin. Voltigieren-Angebote erscheinen nur, wenn Voltigieren auf der Webseite eingeschaltet ist.
+- Neues freiwilliges Feld „Name der Eltern“ im Kontaktformular, auch bei den Anfragen im Hub.
+- Anmeldungen werden 12 Monate nach dem Termin automatisch gelöscht. Datenschutzerklärung ergänzt (unveränderte alte Fassung wird ersetzt).
+
 ## 1.4
 
 - Strenge Content-Security-Policy auch im Hub: nur eigene Skripte, keine Inline-Skripte und keine `onclick=` im HTML.

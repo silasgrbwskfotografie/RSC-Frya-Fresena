@@ -113,6 +113,38 @@ with server.db() as conn:
     server.set_setting(conn, "site_arena_public", "1")
 check(server.public_arena() and all("booked_by" not in a for a in server.public_arena()), "Hallenplan öffentlich ohne Namen")
 
+# Probereiten: ohne Einstellung zwei Vorschläge ohne Zeiten (keine Termine), Voltigieren nur mit Schalter, gesperrte Tage fallen weg
+import json  # noqa: E402
+with server.db() as conn:
+    cfg = server.trial_config(conn)
+    check([o["name"] for o in cfg["offers"]] == list(server.TRIAL_DEFAULT_OFFERS) and not server.trial_slots(conn, cfg), "Probereiten Standard ohne Termine")
+    tues = date.today() + timedelta(days=1)
+    while tues.weekday() != 1:
+        tues += timedelta(days=1)
+    server.set_setting(conn, "trial_config", json.dumps({"offers": [
+        {"name": "Probestunde Reiten", "active": True, "days": [{"wd": 1, "time": "16:00"}, {"wd": 9, "time": "x"}]},
+        {"name": "Voltigieren", "active": True, "volti": True, "days": [{"wd": 1, "time": "17:00"}]},
+        {"name": "a|b<x>", "active": True, "days": []}], "blocked": [tues.isoformat()], "max": 1}))
+    cfg = server.trial_config(conn)
+    check(cfg["offers"][0]["days"] == [{"wd": 1, "time": "16:00"}] and cfg["offers"][2]["name"] == "abx", "Probereiten nur Gültiges")
+    slots = server.trial_slots(conn)
+    check(slots and all(o == "Probestunde Reiten" and d != tues.isoformat() for o, d, _ in slots), "Probereiten Termine ohne Volti und gesperrte Tage")
+    server.set_setting(conn, "site_volti_on", "1")
+    check(any(o == "Voltigieren" for o, _, _ in server.trial_slots(conn)), "Probereiten Voltigieren mit Schalter")
+    server.set_setting(conn, "site_volti_on", "0")
+o0, d0, t0 = slots[0]
+book = lambda termin, email: server.Handler.trial_book(None, termin, "Mia Muster", "Eva Muster", email, "", "9", "keine", "Hallo")
+check(book(f"{o0}|{d0}|{t0}", "") == "termin-mail", "Probereiten ohne E-Mail")
+check(book(f"{o0}|2000-01-01|{t0}", "mia@example.org") == "voll", "Probereiten falscher Termin")
+check(book(f"{o0}|{d0}|{t0}", "mia@example.org") == "termin", "Probereiten buchen")
+check(book(f"{o0}|{d0}|{t0}", "mia@example.org") == "voll", "Probereiten Termin voll (1 Platz)")
+with server.db() as conn:
+    r = conn.execute("SELECT name, parent_name, offer, slot_date, age FROM trial_signups").fetchone()
+check(r and r["parent_name"] == "Eva Muster" and r["offer"] == o0 and r["slot_date"] == d0 and r["age"] == "9", "Probereiten gespeichert")
+html = website.render("kontakt", {"info": {}, "site": {}, "trial": {"slots": [{"offer": o0, "date": d0, "time": t0}]}})
+check('name="termin"' in html and "trial-pick" in html and 'name="parent_name"' in html, "Kontaktformular mit Terminwahl und Elternname")
+check('name="termin"' not in website.render("kontakt", {"info": {}, "site": {}, "trial": {"slots": []}}), "Kontaktformular ohne Termine")
+
 # Web Push: Verschlüsselung nach RFC 8291 Anhang A (Testwerte)
 d64 = lambda x: base64.urlsafe_b64decode(x + "=" * (-len(x) % 4))
 wp = server.webpush_encrypt(d64("BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"), d64("BTBZMqHH6r4Tts7J_aSIgg"),

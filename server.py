@@ -51,7 +51,7 @@ import urllib.error
 
 import website   # öffentliche Webseite (website.py, gleiche Ordnerebene)
 
-VERSION = "1.4"
+VERSION = "1.5"
 APP_NAME = "RSC Frya Fresena Hub"
 ENV = os.environ.get
 HOST = ENV("TMH_HOST", "127.0.0.1")
@@ -184,6 +184,22 @@ TABLES = {
         "status": "TEXT DEFAULT 'Neu'",            # Neu / In Bearbeitung / Erledigt
         "created": "TEXT",
         "notes": "TEXT",
+        "parent_name": "TEXT",                     # Name der Eltern (bei Kindern und Jugendlichen)
+    },
+    "trial_signups": {                          # Probereiten mit Termin über das Kontaktformular (Bereich Unterricht)
+        "offer": "TEXT",                           # Angebot aus trial_config (z. B. Probestunde Reiten)
+        "slot_date": "TEXT",                       # gewählter Termin (JJJJ-MM-TT)
+        "slot_time": "TEXT",                       # Uhrzeit (HH:MM)
+        "name": "TEXT",
+        "parent_name": "TEXT",
+        "email": "TEXT",
+        "phone": "TEXT",
+        "age": "TEXT",
+        "experience": "TEXT",
+        "message": "TEXT",
+        "status": "TEXT DEFAULT 'Neu'",            # Neu / Bestätigt / Erschienen / Nicht erschienen / Abgesagt
+        "notes": "TEXT",
+        "created": "TEXT",
     },
     # ---------------------------------------------------------------- Stall (Bereich stall)
     "horses": {
@@ -460,9 +476,13 @@ Bei der Anmeldung im geschützten Bereich (/hub) speichern wir zu jeder Sitzung 
 
 ## Kontaktformular und E-Mail
 
-Wenn du uns über das Kontaktformular schreibst, verarbeiten wir dein Anliegen (zum Beispiel Probestunde, Mitgliedschaft oder Einstellplatz), deinen Namen, deine Nachricht, freiwillig Alter und Reiterfahrung sowie E-Mail-Adresse und/oder Telefonnummer, damit wir dir antworten können. Die Anfrage speichern wir in unserer internen Vereinsverwaltung und leiten sie per E-Mail an die zuständigen Personen im Verein weiter. Wenn du eine E-Mail-Adresse angibst, schicken wir dir eine automatische Eingangsbestätigung (ohne den Inhalt deiner Nachricht). Wenn du uns direkt eine E-Mail schreibst, gilt das entsprechend.
+Wenn du uns über das Kontaktformular schreibst, verarbeiten wir dein Anliegen (zum Beispiel Probestunde, Mitgliedschaft oder Einstellplatz), deinen Namen, deine Nachricht, freiwillig den Namen der Eltern, Alter und Reiterfahrung sowie E-Mail-Adresse und/oder Telefonnummer, damit wir dir antworten können. Die Anfrage speichern wir in unserer internen Vereinsverwaltung und leiten sie per E-Mail an die zuständigen Personen im Verein weiter. Wenn du eine E-Mail-Adresse angibst, schicken wir dir eine automatische Eingangsbestätigung (ohne den Inhalt deiner Nachricht). Wenn du uns direkt eine E-Mail schreibst, gilt das entsprechend.
 
 Rechtsgrundlage ist deine Einwilligung, die du im Formular erteilst (Art. 6 Abs. 1 lit. a DSGVO), bei Anfragen zu Mitgliedschaft, Reitunterricht oder Einstellplatz außerdem die Anbahnung eines Vertragsverhältnisses (Art. 6 Abs. 1 lit. b DSGVO). Du kannst die Einwilligung jederzeit per E-Mail widerrufen. Wir löschen die Anfrage, wenn sie erledigt ist, [spätestens nach ... Monaten], soweit keine gesetzlichen Aufbewahrungspflichten bestehen.
+
+## Anmeldung zum Probereiten
+
+Wählst du beim Anliegen Probestunde einen freien Termin, bist du direkt angemeldet. Dafür verarbeiten wir zusätzlich das gewählte Angebot, Datum und Uhrzeit. Eine E-Mail-Adresse ist dann Pflicht, weil wir dir den Termin per E-Mail bestätigen (nur Termin und Ort, ohne deine Nachricht). Rechtsgrundlage ist die Anbahnung eines Vertragsverhältnisses (Art. 6 Abs. 1 lit. b DSGVO) und deine Einwilligung im Formular (Art. 6 Abs. 1 lit. a DSGVO). Die Anmeldung löschen wir automatisch 12 Monate nach dem Termin, wenn daraus keine Mitgliedschaft entsteht.
 
 ## Versand von E-Mails
 
@@ -575,6 +595,7 @@ SITE_TEXTS_VERSION = "1"   # erhöhen, wenn neue Standardtexte in leere Felder b
 # SHA-256 früherer Fassungen von LEGAL_DATENSCHUTZ. Steht eine davon unverändert im Server, wird sie beim Start ersetzt.
 OLD_LEGAL_DATENSCHUTZ = {
     "5eb60a1437e35a5a93416ff8e0bbd78b6be1f47c600e693c03bd29f878f5af5b",   # 1.0 bis 1.2
+    "77b77003d1890c31c834917ae8c02e3b43f5c883c8b3d877ee225ed675cfe766",   # 1.3 bis 1.4
 }
 
 
@@ -590,7 +611,7 @@ AREAS = {"verein": "Verein", "mitglieder": "Mitglieder", "finanzen": "Finanzen",
 TABLE_AREA = {
     "members": "mitglieder", "fee_types": "mitglieder", "fee_payments": "mitglieder", "duties": "mitglieder", "contact_requests": "mitglieder",
     "horses": "stall", "horse_health": "stall", "boxes": "stall", "boarding_contracts": "stall",
-    "lesson_groups": "unterricht", "lesson_participants": "unterricht", "lesson_attendance": "unterricht", "arena_bookings": "unterricht",
+    "lesson_groups": "unterricht", "lesson_participants": "unterricht", "lesson_attendance": "unterricht", "arena_bookings": "unterricht", "trial_signups": "unterricht",
     "events": "veranstaltungen", "event_entries": "veranstaltungen", "event_helpers": "veranstaltungen",
     "transactions": "finanzen",
     "media": "medien", "articles": "medien", "nl_groups": "medien",
@@ -605,6 +626,7 @@ TABLE_AREAS_ANY = {
     "duties": ("mitglieder", "stall", "veranstaltungen"),
     "contact_requests": ("mitglieder", "verein", "unterricht", "stall"),
     "arena_bookings": ("unterricht", "stall", "veranstaltungen"),
+    "trial_signups": ("unterricht", "mitglieder"),
 }
 # Nachschlage-Tabellen: lesbar für alle, die irgendeinen Bereich sehen (Auswahllisten: Pferd, Mitglied, Veranstaltung)
 SHARED_READ = {"members", "horses", "boxes", "events", "lesson_groups", "fee_types", "media", "arena_bookings"}
@@ -1504,6 +1526,65 @@ def letter_text(conn, key):
 
 
 
+TRIAL_WEEKS = 4            # so weit im Voraus sind Termine wählbar
+TRIAL_STATUS = ("Neu", "Bestätigt", "Erschienen", "Nicht erschienen", "Abgesagt")
+TRIAL_DEFAULT_OFFERS = ("Probestunde Reiten", "Voltigieren")   # Vorschlag beim ersten Öffnen, frei änderbar; ohne Tage gibt es keine Termine
+
+
+def trial_config(conn):
+    """Einstellung trial_config (Hub > Unterricht > Probereiten): Angebote mit Wochentagen und Uhrzeit, gesperrte Tage, Plätze pro Termin.
+    Voltigieren-Angebote (volti) erscheinen nur, wenn Voltigieren auf der Webseite eingeschaltet ist."""
+    try:
+        raw = json.loads(get_setting(conn, "trial_config") or "null")
+    except ValueError:
+        raw = None
+    if not isinstance(raw, dict):
+        raw = {"offers": [{"name": n, "active": False, "volti": n == "Voltigieren", "days": []} for n in TRIAL_DEFAULT_OFFERS]}
+    offers, seen = [], set()
+    for x in raw.get("offers") or []:
+        if not isinstance(x, dict):
+            continue
+        name = re.sub(r"[\x00-\x1f|<>]", "", str(x.get("name") or "")).strip()[:60]
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        days = [{"wd": int(d["wd"]), "time": d["time"]} for d in (x.get("days") or [])
+                if isinstance(d, dict) and str(d.get("wd")).isdigit() and 0 <= int(d["wd"]) <= 6 and re.fullmatch(r"[0-2]\d:[0-5]\d", str(d.get("time") or ""))][:14]
+        offers.append({"name": name, "active": bool(x.get("active")), "volti": bool(x.get("volti")), "days": days})
+    blocked = sorted({b for b in (raw.get("blocked") or []) if isinstance(b, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", b)})[-200:]
+    mx = raw.get("max")
+    return {"offers": offers[:12], "blocked": blocked, "max": int(mx) if str(mx).isdigit() and int(mx) <= 50 else 0}
+
+
+def trial_slots(conn, cfg=None):
+    """Wählbare Termine ab morgen für TRIAL_WEEKS Wochen: [(Angebot, Datum, Uhrzeit)], ohne gesperrte und volle Termine."""
+    cfg = cfg or trial_config(conn)
+    volti = get_setting(conn, "site_volti_on") == "1"
+    taken = {}
+    if cfg["max"]:
+        for r in conn.execute("SELECT offer, slot_date, slot_time, COUNT(*) AS n FROM trial_signups WHERE IFNULL(status, '') != 'Abgesagt' "
+                              "GROUP BY offer, slot_date, slot_time"):
+            taken[(r["offer"], r["slot_date"], r["slot_time"])] = r["n"]
+    out, start = [], date.today() + timedelta(days=1)
+    for i in range(TRIAL_WEEKS * 7):
+        d = start + timedelta(days=i)
+        if d.isoformat() in cfg["blocked"]:
+            continue
+        for x in cfg["offers"]:
+            if not x["active"] or (x["volti"] and not volti):
+                continue
+            for day in x["days"]:
+                if day["wd"] == d.weekday() and not (cfg["max"] and taken.get((x["name"], d.isoformat(), day["time"]), 0) >= cfg["max"]):
+                    out.append((x["name"], d.isoformat(), day["time"]))
+    order = {x["name"]: i for i, x in enumerate(cfg["offers"])}
+    return sorted(set(out), key=lambda t: (order.get(t[0], 99), t[1], t[2]))
+
+
+def public_trial():
+    with db() as conn:
+        return {"slots": [{"offer": o, "date": d, "time": tm} for o, d, tm in trial_slots(conn)]}
+
+
 def public_info():
     with db() as conn:
         return {k: get_setting(conn, k) for k in PUBLIC_SETTINGS}
@@ -1962,6 +2043,7 @@ def website_overview(text_keys):
 
 NOTIFY_KINDS = {
     "contact_request": ("Neue Anfrage über das Kontaktformular der Webseite", ("mitglieder", "verein", "unterricht", "stall")),
+    "trial_signup": ("Neue Anmeldung zum Probereiten", ("unterricht", "mitglieder")),
     "horse_health": ("Pferde: Impfung, Hufschmied, Wurmkur oder Tierarzt steht an", ("stall",)),
     "event_deadline": ("Veranstaltungen: Nennungsschluss und Termin naht (7 und 1 Tag vorher)", ("veranstaltungen",)),
     "contract_end": ("Stall: Einstellervertrag endet in 30 Tagen", ("stall",)),
@@ -4133,6 +4215,7 @@ class Handler(BaseHTTPRequestHandler):
                 "fees": public_fees() if slug == "mitgliedschaft" else [],
                 "events": public_events() if slug in ("", "termine") else [],
                 "arena": public_arena() if slug == "hallenplan" else [],
+                "trial": public_trial() if slug == "kontakt" else {},
                 "membership_form": public_file(info.get("site_membership_form"), share_key()) if slug == "mitgliedschaft" else ""}
         if slug == "links":
             with db() as conn:
@@ -4365,21 +4448,23 @@ class Handler(BaseHTTPRequestHandler):
         if not reset_rate_ok("ip", "kontakt:" + self.client_ip()):
             return back("fehler")
         name, email, phone, msg = f.get("name", "")[:100], f.get("email", "")[:150], f.get("phone", "")[:40], f.get("message", "")[:3000]
-        age, exp = f.get("age", "")[:20], f.get("experience", "")[:200]
+        age, exp, parent = f.get("age", "")[:20], f.get("experience", "")[:200], f.get("parent_name", "")[:100]
         source = f.get("anliegen") if f.get("anliegen") in CONTACT_TOPICS else "Webseite"
         if not name or not msg or f.get("consent") != "1" or not (email or phone):
             return back("fehler")
         if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             return back("fehler")
+        if source == "Probestunde" and f.get("termin"):   # Termin gewählt: Anmeldung zum Probereiten statt Anfrage
+            return back(self.trial_book(f.get("termin"), name, parent, email, phone, age, exp, msg))
         now = datetime.now().isoformat(timespec="seconds")
         with db() as conn:
-            cur = conn.execute("INSERT INTO contact_requests (name, email, phone, message, source, age, experience, status, created, created_at, updated_at) "
-                               "VALUES (?, ?, ?, ?, ?, ?, ?, 'Neu', ?, ?, ?)", (name, email, phone, msg, source, age, exp, now, now, now))
+            cur = conn.execute("INSERT INTO contact_requests (name, email, phone, message, source, age, experience, parent_name, status, created, created_at, updated_at) "
+                               "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Neu', ?, ?, ?)", (name, email, phone, msg, source, age, exp, parent, now, now, now))
             audit(conn, "Webseite", "neu", "contact_requests", cur.lastrowid, name)
             to = get_setting(conn, "site_contact_email")
             confirm = (get_setting(conn, "site_contact_confirm") or "").strip()
         text = (f"Neue Anfrage über die Webseite ({source})\n\nName: {name}\nE-Mail: {email or '-'}\nTelefon: {phone or '-'}\n"
-                + (f"Alter: {age}\n" if age else "") + (f"Reiterfahrung: {exp}\n" if exp else "") + f"\n{msg}")
+                + (f"Eltern: {parent}\n" if parent else "") + (f"Alter: {age}\n" if age else "") + (f"Reiterfahrung: {exp}\n" if exp else "") + f"\n{msg}")
         cfg = smtp_config()
         if cfg["smtp_host"]:
             # Antworten im Hub oder im Mailprogramm gehen direkt an die anfragende Person (Reply-To)
@@ -4395,6 +4480,43 @@ class Handler(BaseHTTPRequestHandler):
             threading.Thread(target=deliver, daemon=True).start()
         notify_async("contact_request", f"Neue Anfrage von {name}", text + "\n\nIm Hub unter Mitglieder > Anfragen.")
         return back("ok")
+
+    def trial_book(self, termin, name, parent, email, phone, age, exp, msg):
+        """Probereiten über das Kontaktformular: Termin prüfen (nur freie aus trial_slots), Anmeldung speichern, Bestätigung an die Person
+        (nur Termin und Ort, keine Formularinhalte), Mail an die Kontaktadresse und Benachrichtigung. Gibt den Wert für ?gesendet= zurück."""
+        offer, _, rest = (termin or "").partition("|")
+        sdate, _, stime = rest.partition("|")
+        if not email:
+            return "termin-mail"
+        now = datetime.now().isoformat(timespec="seconds")
+        with db() as conn:
+            if (offer, sdate, stime) not in trial_slots(conn):
+                return "voll"
+            rid = conn.execute("INSERT INTO trial_signups (offer, slot_date, slot_time, name, parent_name, email, phone, age, experience, message, status, created, created_at, updated_at) "
+                               "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Neu', ?, ?, ?)",
+                               (offer, sdate, stime, name, parent, email, phone, age, exp, msg[:1000], now, now, now)).lastrowid
+            audit(conn, "Webseite", "neu", "trial_signups", rid, name, {"Termin": ["", f"{offer}, {sdate} {stime}"]})
+            place = (get_setting(conn, "site_address") or "").strip()
+            to = get_setting(conn, "site_contact_email") or ""
+            club = get_setting(conn, "club_name") or "RSC Frya Fresena"
+        when = f"{['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'][date.fromisoformat(sdate).weekday()]}, {sdate[8:]}.{sdate[5:7]}.{sdate[:4]} um {stime} Uhr"
+        text = (f"Anmeldung zum Probereiten über die Webseite\n\nName: {name}\n" + (f"Eltern: {parent}\n" if parent else "")
+                + f"Angebot: {offer}\nTermin: {when}\nE-Mail: {email}\nTelefon: {phone or '-'}\n"
+                + (f"Alter: {age}\n" if age else "") + (f"Reiterfahrung: {exp}\n" if exp else "") + f"\n{msg}")
+        cfg = smtp_config()
+        if cfg["smtp_host"]:
+            from email.utils import formataddr
+            reply = formataddr((re.sub(r"[\r\n\"<>]", " ", name).strip(), email))
+            body = (f"Hallo,\n\ndanke für deine Anmeldung ({offer}) beim {club}.\n\nTermin: {when}\n" + (f"Ort: {place}\n" if place else "")
+                    + "\nKannst du doch nicht kommen? Dann antworte einfach kurz auf diese Mail.\n\nViele Grüße\n" + club)
+
+            def deliver():
+                if to:
+                    send_mail(cfg, to, f"Probereiten: {name} ({sdate[8:]}.{sdate[5:7]}.)", text, footer=False, headers={"Reply-To": reply})
+                send_mail(cfg, email, f"Deine Anmeldung beim {club}", body, footer=False, headers={"Reply-To": to})
+            threading.Thread(target=deliver, daemon=True).start()
+        notify_async("trial_signup", f"Probereiten: {name} ({offer}, {sdate[8:]}.{sdate[5:7]}.)", text + "\n\nIm Hub unter Unterricht > Probereiten.")
+        return "termin"
 
     # -- Newsletter: Anmeldung mit Double-Opt-In. Gleiche Antwort, ob die Adresse schon bekannt ist oder nicht (keine Auskunft).
     # Gruppen ändern sich erst nach der Bestätigung, so kann niemand fremde Abos verstellen. Begrenzung pro IP und pro Adresse.
@@ -4584,6 +4706,21 @@ class Handler(BaseHTTPRequestHandler):
                 if method != "GET" and not admin:
                     return self.deny("Nur Admins können Einstellungen ändern.")
                 return self.api_settings(method, can("finanzen", 1))
+            if name == "trial":   # Probereiten: Angebote, Zeiten, gesperrte Tage, Plätze (Unterricht 1 lesen, 2 ändern)
+                if not can("unterricht", 1):
+                    return self.deny()
+                with db() as conn:
+                    if method == "PUT":
+                        if not can("unterricht", 2):
+                            return self.deny()
+                        set_setting(conn, "trial_config", json.dumps(self.read_json()))
+                        cfg = trial_config(conn)   # nur Gültiges bleibt
+                        set_setting(conn, "trial_config", json.dumps(cfg))
+                        audit(conn, user, "geändert", "settings", None, "Probereiten", {})
+                    cfg = trial_config(conn)
+                    return self.send_json({"config": cfg, "slots": [{"offer": o, "date": d, "time": tm} for o, d, tm in trial_slots(conn, cfg)],
+                                           "volti_on": get_setting(conn, "site_volti_on") == "1",
+                                           "url": (SITE_URL or self.base_url()) + "/kontakt?anliegen=probestunde#formular"})
             if name == "dashboard" and method == "GET":
                 return self.api_dashboard(perms)
             if name == "tabbar" and method == "PUT":   # eigene Tab-Leiste (nur für das eigene Konto, nur Seitennamen, Rechte prüft das Menü)
@@ -6342,6 +6479,8 @@ def cleanup_loop():
                 conn.execute("DELETE FROM sessions WHERE expires < ?", (time.time(),))
                 conn.execute("DELETE FROM audit_log WHERE time < ?",
                              ((datetime.now() - timedelta(days=AUDIT_KEEP_DAYS)).isoformat(timespec="seconds"),))
+                conn.execute("DELETE FROM trial_signups WHERE IFNULL(slot_date, '') != '' AND slot_date < ?",
+                             ((date.today() - timedelta(days=365)).isoformat(),))   # Probereiten: 12 Monate nach dem Termin (Datenschutzerklärung)
             for f in DATA.glob("_umzug_*"):   # nicht abgeholte Umzugsdateien nach einer Stunde löschen
                 if time.time() - f.stat().st_mtime > 3600:
                     f.unlink(missing_ok=True)

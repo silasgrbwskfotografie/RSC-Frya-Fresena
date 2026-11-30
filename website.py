@@ -573,9 +573,29 @@ POW_BOX = '<div data-pow class="pow-box"><noscript><p class="small">Bitte JavaSc
 POW_MSG = '<p class="msg err">Bitte setz den Haken „Ich bin ein Mensch“ und sende das Formular noch einmal.</p>'
 
 
-def page_contact(info, sent=None, preselect=""):
+def trial_pick(t):
+    """Terminwahl fürs Probereiten im Kontaktformular (freie Termine der nächsten 4 Wochen aus dem Hub, je Angebot). Ohne Termine nichts.
+    Bei anderen Anliegen blendet CSS das Feld aus (:has), ältere Browser zeigen es mit dem Hinweis „nur bei Probestunde“."""
+    wd = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+    slots = t.get("slots") or []
+    groups = ""
+    for offer in dict.fromkeys(s["offer"] for s in slots):
+        opts = "".join(f'<option value="{e(offer)}|{e(s["date"])}|{e(s["time"])}">{wd[date.fromisoformat(s["date"]).weekday()]} {s["date"][8:]}.{s["date"][5:7]}., {e(s["time"])} Uhr</option>'
+                       for s in slots if s["offer"] == offer)
+        groups += f'<optgroup label="{e(offer)}">{opts}</optgroup>'
+    if not groups:
+        return ""
+    return (f'<label class="trial-pick">Wunschtermin (nur bei Probestunde)<select name="termin">'
+            f'<option value="">Erst Fragen klären, noch kein Termin</option>{groups}</select>'
+            f'<small>Mit Termin bist du direkt angemeldet und bekommst eine Bestätigung per E-Mail.</small></label>')
+
+
+def page_contact(info, sent=None, preselect="", trial=None):
     form_msg = {"ok": '<p class="msg ok">Danke! Deine Nachricht ist angekommen, wir melden uns bei dir.</p>',
-                "fehler": '<p class="msg err">Das hat nicht geklappt. Bitte prüfe deine Angaben und versuche es noch einmal.</p>', "mensch": POW_MSG}.get(sent, "")
+                "fehler": '<p class="msg err">Das hat nicht geklappt. Bitte prüfe deine Angaben und versuche es noch einmal.</p>', "mensch": POW_MSG,
+                "termin": '<p class="msg ok">Danke! Du bist für den gewählten Termin angemeldet. Die Bestätigung kommt per E-Mail.</p>',
+                "termin-mail": '<p class="msg err">Für eine Anmeldung mit Termin brauchen wir deine E-Mail-Adresse. Bitte trag sie ein und sende noch einmal.</p>',
+                "voll": '<p class="msg err">Dieser Termin ist leider nicht mehr frei. Bitte wähle einen anderen.</p>'}.get(sent, "")
     pick = next((v for v, short, _, _ in CONTACT_TOPICS if short == preselect), CONTACT_TOPICS[0][0])
     mail, phone = (info.get("site_contact_email") or "").strip(), (info.get("site_phone") or "").strip()
     addr, maps = (info.get("site_address") or "").strip(), maps_url(info)
@@ -590,6 +610,8 @@ def page_contact(info, sent=None, preselect=""):
       <div class="row2"><label>Name<input name="name" required maxlength="100" autocomplete="name"></label>
         <label>Telefon (optional)<input name="phone" maxlength="40" autocomplete="tel"></label></div>
       <label>E-Mail<input name="email" type="email" maxlength="150" autocomplete="email"></label>
+      {trial_pick(trial or {})}
+      <label>Name der Eltern (optional, bei Kindern und Jugendlichen)<input name="parent_name" maxlength="100" autocomplete="off"></label>
       <div class="row2"><label>Alter der reitenden Person (optional)<input name="age" maxlength="20" inputmode="numeric"></label>
         <label>Reiterfahrung (optional)<input name="experience" maxlength="200" placeholder="z. B. keine, Anfänger, Fortgeschritten"></label></div>
       <label>Nachricht<textarea name="message" rows="6" required maxlength="3000" placeholder="Erzähl uns kurz, worum es geht."></textarea></label>
@@ -985,7 +1007,7 @@ def render_page(slug, data, sent, site):
     if slug == "newsletter":
         return page_newsletter(info, data.get("nl") or {})
     if slug == "kontakt":
-        return page_contact(info, sent, data.get("preselect") or "")
+        return page_contact(info, sent, data.get("preselect") or "", data.get("trial") or {})
     if slug in LEGAL:
         return page_legal(slug, info)
     return page_404(info)

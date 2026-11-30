@@ -85,6 +85,7 @@ const F = {
     { key: 'source', label: 'Anliegen', type: 'select', options: [...CONTACT_TOPICS, 'Webseite', 'Telefon', 'Persönlich'] },
     { key: 'email', label: 'E-Mail' },
     { key: 'phone', label: 'Telefon' },
+    { key: 'parent_name', label: 'Name der Eltern' },
     { key: 'age', label: 'Alter' },
     { key: 'experience', label: 'Reiterfahrung' },
     { key: 'message', label: 'Nachricht', type: 'textarea', rows: 5 },

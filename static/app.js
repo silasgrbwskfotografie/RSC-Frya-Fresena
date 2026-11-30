@@ -43,7 +43,7 @@ async function load(table, force = false) {
 function invalidate(...tables) { tables.forEach(t => delete App.cache[t]); }
 async function loadAll(...tables) { return Promise.all(tables.map(t => load(t))); }
 
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 async function checkVersion() {
   try {
     const info = await api('');
@@ -60,7 +60,7 @@ const PAGE_AREA = {
   newsletter: 'medien', media: 'medien', website: 'medien', news: 'medien',
   members: 'mitglieder', fees: 'mitglieder|finanzen', duties: 'mitglieder|stall|veranstaltungen', contacts: 'mitglieder|verein|unterricht|stall',
   horses: 'stall', boxes: 'stall', boarding: 'stall|finanzen',
-  lessons: 'unterricht', arena: 'unterricht|stall|veranstaltungen', events: 'veranstaltungen',
+  lessons: 'unterricht', trial: 'unterricht|mitglieder', arena: 'unterricht|stall|veranstaltungen', events: 'veranstaltungen',
   finance: 'finanzen',
   accounts: 'admin', groups: 'admin', emails: 'admin', notes: 'admin', settings: 'admin', log: 'admin', admin: 'admin', wartung: 'wartung', postfach: 'postfach|ownmail',
 };
@@ -216,7 +216,7 @@ const TAB_ICONS = {
 };
 // Symbole für Seiten aus dem Menü, die man sich in die eigene Tab-Leiste legen kann (sonst ein Punkt)
 const PAGE_ICONS = { dashboard: 'home', postfach: 'mail', newsletter: 'send', media: 'img', members: 'team', fees: 'card', duties: 'check', finance: 'euro', profile: 'user',
-  horses: 'horse', boxes: 'box', boarding: 'book', lessons: 'star', arena: 'arena', events: 'trophy',
+  horses: 'horse', boxes: 'box', boarding: 'book', lessons: 'star', trial: 'check', arena: 'arena', events: 'trophy',
   website: 'web', news: 'news', notes: 'note', settings: 'gear', admin: 'tool', contacts: 'inbox', accounts: 'user', groups: 'key', emails: 'mail', wartung: 'tool', log: 'list' };
 const navText = a => [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();   // Name ohne Symbol und Zahl
 /* Symbol vor jeden Menüpunkt (einmalig) */
@@ -237,7 +237,7 @@ function themeSet(t) {
 }
 // Kurze Namen für die schmale Leiste
 const TAB_LABELS = { dashboard: 'Start', postfach: 'Mail', media: 'Medien', members: 'Mitglieder', finance: 'Finanzen', fees: 'Beiträge', duties: 'Dienste',
-  horses: 'Pferde', boxes: 'Boxen', boarding: 'Einsteller', lessons: 'Stunden', arena: 'Halle', events: 'Termine', profile: 'Profil', website: 'Webseite', contacts: 'Anfragen' };
+  horses: 'Pferde', boxes: 'Boxen', boarding: 'Einsteller', lessons: 'Stunden', trial: 'Probe', arena: 'Halle', events: 'Termine', profile: 'Profil', website: 'Webseite', contacts: 'Anfragen' };
 /* Alle Seiten, die die Person im Menü sieht (für die eigene Tab-Leiste) */
 function tabChoices() {
   return $$('#nav a[data-page]').filter(a => a.style.display !== 'none').map(a => {

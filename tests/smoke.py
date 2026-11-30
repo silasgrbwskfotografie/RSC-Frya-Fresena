@@ -83,7 +83,7 @@ for src in re.findall(rb'<script src="([^"]+)"', b):
 st, h, b = req("/api/me")
 check(st == 200 and json.loads(b)["is_admin"], "Eigenes Konto")
 for path in ("/api/dashboard", "/api/navcounts", "/api/settings", "/api/admin/info", "/api/admin/errors",
-             "/api/me/sessions", "/api/members", "/api/horses", "/api/arena_bookings", "/api/lesson_groups", "/api/events", "/api/fee_types"):
+             "/api/me/sessions", "/api/trial", "/api/trial_signups", "/api/members", "/api/horses", "/api/arena_bookings", "/api/lesson_groups", "/api/events", "/api/fee_types"):
     st, h, b = req(path)
     check(st == 200, f"API {path}")
 st, h, b = req("/api/members", "POST", {"first_name": "Test"})
