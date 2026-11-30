@@ -51,7 +51,7 @@ import urllib.error
 
 import website   # öffentliche Webseite (website.py, gleiche Ordnerebene)
 
-VERSION = "1.2"
+VERSION = "1.3"
 APP_NAME = "RSC Frya Fresena Hub"
 ENV = os.environ.get
 HOST = ENV("TMH_HOST", "127.0.0.1")
@@ -64,6 +64,7 @@ SITE_URL = (ENV("SITE_URL") or "").rstrip("/")   # öffentliche Adresse aus DOMA
 MAX_BODY = 300 * 1024 * 1024          # 300 MB (Backup einspielen)
 MAX_JSON = 60 * 1024 * 1024           # 60 MB (Bild-Upload als Base64)
 SESSION_DAYS = 30
+ADMIN_IDLE_HOURS = 8   # Admin-Sitzungen enden nach so vielen Stunden ohne Nutzung (alle anderen nach SESSION_DAYS)
 COOKIE = "rsc_session"
 
 BASE = Path(__file__).resolve().parent
@@ -449,6 +450,14 @@ Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren und funktions
 
 Die öffentliche Webseite setzt keine Cookies. Nur der geschützte Bereich für Vereinsmitglieder mit Zugang (/hub) setzt nach der Anmeldung ein technisch notwendiges Sitzungs-Cookie (§ 25 Abs. 2 TDDDG).
 
+## Schutz vor automatisierten Anfragen
+
+Damit Formulare und die Anmeldung nicht von Programmen missbraucht werden, setzt du vor dem Absenden einen Haken „Ich bin ein Mensch“. Dein Browser löst dann eine kleine Rechenaufgabe, die er von unserem Server bekommt. Dafür nutzen wir keinen fremden Dienst, setzen kein Cookie und speichern keine Daten über dich. Nur deine IP-Adresse wird kurzzeitig im Arbeitsspeicher gezählt, um zu viele Anfragen in kurzer Zeit zu begrenzen, und nach spätestens einer Stunde verworfen. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).
+
+## Anmeldung im geschützten Bereich
+
+Bei der Anmeldung im geschützten Bereich (/hub) speichern wir zu jeder Sitzung Zeitpunkt, letzte Nutzung, IP-Adresse und die Kennung des Browsers, außerdem je Konto die bekannten Geräte (Browser und Betriebssystem). So kannst du unter „Mein Profil“ sehen, wo du angemeldet bist, und fremde Geräte abmelden, und wir warnen die Administratoren bei Auffälligkeiten wie vielen Fehlversuchen. Sitzungen werden nach dem Abmelden oder spätestens nach 30 Tagen gelöscht. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Vereinsdaten (Art. 6 Abs. 1 lit. f DSGVO).
+
 ## Kontaktformular und E-Mail
 
 Wenn du uns über das Kontaktformular schreibst, verarbeiten wir dein Anliegen (zum Beispiel Probestunde, Mitgliedschaft oder Einstellplatz), deinen Namen, deine Nachricht, freiwillig Alter und Reiterfahrung sowie E-Mail-Adresse und/oder Telefonnummer, damit wir dir antworten können. Die Anfrage speichern wir in unserer internen Vereinsverwaltung und leiten sie per E-Mail an die zuständigen Personen im Verein weiter. Wenn du eine E-Mail-Adresse angibst, schicken wir dir eine automatische Eingangsbestätigung (ohne den Inhalt deiner Nachricht). Wenn du uns direkt eine E-Mail schreibst, gilt das entsprechend.
@@ -564,7 +573,9 @@ DEFAULT_SETTINGS = {
 }
 SITE_TEXTS_VERSION = "1"   # erhöhen, wenn neue Standardtexte in leere Felder bestehender Server übernommen werden sollen
 # SHA-256 früherer Fassungen von LEGAL_DATENSCHUTZ. Steht eine davon unverändert im Server, wird sie beim Start ersetzt.
-OLD_LEGAL_DATENSCHUTZ = set()
+OLD_LEGAL_DATENSCHUTZ = {
+    "5eb60a1437e35a5a93416ff8e0bbd78b6be1f47c600e693c03bd29f878f5af5b",   # 1.0 bis 1.2
+}
 
 
 DB_LOCK = threading.RLock()   # exklusiv beim Einspielen eines Backups
@@ -703,6 +714,13 @@ def init_db():
                      "pw_hash TEXT, role TEXT DEFAULT 'user', created_at TEXT, last_login TEXT)")
         conn.execute("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER, expires REAL, "
                      "created_at TEXT, ip TEXT, user_agent TEXT)")
+        if "last_seen" not in {r["name"] for r in conn.execute("PRAGMA table_info(sessions)")}:   # letzte Nutzung (Profil > Angemeldete Geräte, Leerlauf)
+            conn.execute("ALTER TABLE sessions ADD COLUMN last_seen REAL")
+        # Bekannte Geräte je Konto (Warnung bei Admin-Anmeldung von einem neuen Gerät); beim ersten Start aus den offenen Sitzungen
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='login_devices'").fetchone():
+            conn.execute("CREATE TABLE login_devices (user_id INTEGER, device TEXT, first_seen TEXT, last_ip TEXT, PRIMARY KEY (user_id, device))")
+            for r in conn.execute("SELECT user_id, user_agent, ip, created_at FROM sessions").fetchall():
+                conn.execute("INSERT OR IGNORE INTO login_devices VALUES (?, ?, ?, ?)", (r["user_id"], device_label(r["user_agent"]), r["created_at"], r["ip"]))
         ucols = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
         for c, t in (("display_name", "TEXT"), ("email", "TEXT"), ("is_admin", "INTEGER DEFAULT 0"), ("active", "INTEGER DEFAULT 1"),
                      ("member_id", "INTEGER"), ("invite_hash", "TEXT"), ("invite_expires", "REAL"), ("notify", "TEXT"),
@@ -826,6 +844,14 @@ def clean_values(table, data):
 # ---------------------------------------------------------------------------
 # Benutzer, Passwörter, Sitzungen
 # ---------------------------------------------------------------------------
+def device_label(ua):
+    """Grobe Bezeichnung aus dem User-Agent, z. B. „Chrome auf Windows“ (nur zum Wiedererkennen der eigenen Geräte)."""
+    ua = ua or ""
+    osn = next((n for k, n in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"), ("Mac OS X", "Mac"), ("Linux", "Linux")) if k in ua), "")
+    br = next((n for k, n in (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome"), ("Safari/", "Safari")) if k in ua), "")
+    return " auf ".join(x for x in (br, osn) if x) or "Unbekanntes Gerät"
+
+
 SCRYPT_N = 2 ** 15   # 32 MB pro Berechnung; ältere Hashes (2^14, Präfix „scrypt“) werden beim nächsten Login erneuert
 SCRYPT_MAXMEM = 64 * 1024 * 1024
 
@@ -961,6 +987,10 @@ def login_blocked(ip):
 def login_failed(ip):
     with FAILED_LOCK:
         FAILED_LOGINS.setdefault(ip, []).append(time.time())
+        n = len([t for t in FAILED_LOGINS[ip] if time.time() - t < 600])
+    if n == 8:   # ab hier ist die IP gesperrt (login_blocked)
+        security_alert("Viele Fehlversuche", f"Von der IP-Adresse {ip} kamen in 10 Minuten 8 fehlgeschlagene Anmeldeversuche. Die IP ist vorübergehend gesperrt.",
+                       key=f"ip:{ip}")
 
 
 # ---------------------------------------------------------------------------
@@ -1052,6 +1082,8 @@ def account_failed(conn, u, username, ip):
     if count >= ACCOUNT_FAIL_MAX:
         conn.execute("UPDATE users SET login_fails=0, login_fail_at=NULL, locked_until=? WHERE id=?", (now + window, u["id"]))
         audit(conn, "Anmeldung", "Konto vorübergehend gesperrt (Fehlversuche)", "users", u["id"], u["display_name"] or u["username"], {"IP": ["", ip]})
+        security_alert(f"Konto {u['username']} gesperrt", f"Das Konto „{u['display_name'] or u['username']}“ wurde nach {ACCOUNT_FAIL_MAX} Fehlversuchen "
+                       f"für {ACCOUNT_LOCK_MINUTES} Minuten gesperrt (IP {ip}).", key=f"lock:{u['id']}")
         email = account_email(conn, u)
         cfg = smtp_config()
         if email and cfg["smtp_host"]:
@@ -1174,7 +1206,7 @@ def twofa_ticket_new(uid):
 # ---------------------------------------------------------------------------
 RESET_MINUTES = 60
 RESET_HITS = {}          # "ip:..." bzw. "user:..." -> Zeitpunkte der Anfragen
-RESET_LIMITS = {"ip": 10, "user": 3, "form": 60, "chat": 400, "cal": 300}   # pro Stunde
+RESET_LIMITS = {"ip": 10, "user": 3, "form": 60, "chat": 400, "cal": 300, "pow": 300}   # pro Stunde
 
 
 def reset_rate_ok(kind, key):
@@ -1187,6 +1219,87 @@ def reset_rate_ok(kind, key):
             hits.append(now)
         RESET_HITS[k] = hits
         return ok
+
+
+SECURITY_SEEN = {}   # Schlüssel -> Zeitpunkt, damit dieselbe Warnung höchstens alle 30 Minuten kommt
+
+
+def security_alert(title, text, key=None):
+    """Warnung bei Auffälligem an alle aktiven Admins: Push und Mail (im Hintergrund, gleiche Warnung höchstens alle 30 Minuten).
+    Steht zusätzlich im Änderungsprotokoll."""
+    now = time.time()
+    with FAILED_LOCK:
+        k = key or title
+        if now - SECURITY_SEEN.get(k, 0) < 1800:
+            return
+        SECURITY_SEEN[k] = now
+        for x in [x for x, t in SECURITY_SEEN.items() if now - t > 86400]:
+            SECURITY_SEEN.pop(x, None)
+
+    def run():
+        with db() as conn:
+            admins = conn.execute("SELECT * FROM users WHERE is_admin=1 AND active=1").fetchall()
+            mails = [e for e in (account_email(conn, a) for a in admins) if e]
+            audit(conn, "Sicherheit", "Warnung", "security", None, title[:100], {"Hinweis": ["", text[:300]]})
+        with contextlib.suppress(Exception):
+            send_push([a["id"] for a in admins], "Sicherheit: " + title, text[:180], "/hub#/log", "security")
+        cfg = smtp_config()
+        if cfg["smtp_host"]:
+            body = (f"{text}\n\nZeit: {datetime.now():%d.%m.%Y %H:%M}\n\nWarst du das oder ein anderer Admin, ist alles in Ordnung. Sonst bitte sofort im Hub "
+                    "unter Mein Profil > Angemeldete Geräte fremde Geräte abmelden, das Passwort ändern und das Protokoll prüfen.")
+            for e in mails:
+                with contextlib.suppress(Exception):
+                    send_mail(cfg, e, "RSC Hub Sicherheit: " + title, body, footer=False)
+    threading.Thread(target=run, daemon=True).start()
+
+
+# Mensch-Abfrage (web/assets/pow.js): signierte Aufgabe, der Browser sucht eine Zahl, deren SHA-256 mit POW_BITS Null-Bits beginnt
+POW_BITS = 18          # im Mittel etwa 260.000 Versuche: am PC unter 1 Sekunde, am Handy 1 bis 2 Sekunden
+POW_SECONDS = 600      # so lange gilt eine Aufgabe
+POW_USED = {}          # gelöste Aufgaben (nur einmal gültig): Aufgabe -> Ablauf
+POW_KEY = None
+POW_ERROR = "Bitte bestätige, dass du ein Mensch bist (Haken setzen)."
+
+
+def pow_key():
+    global POW_KEY
+    if POW_KEY is None:
+        with db() as conn:
+            k = secret_get(conn, "pow_key")
+            if not k:
+                k = secrets.token_hex(32)
+                secret_set(conn, "pow_key", k)
+        POW_KEY = k
+    return POW_KEY
+
+
+def pow_new():
+    body = f"{int(time.time())}.{secrets.token_hex(8)}.{POW_BITS}"
+    return {"c": body + "." + hmac.new(pow_key().encode(), body.encode(), hashlib.sha256).hexdigest()[:32], "d": POW_BITS}
+
+
+def pow_ok(token):
+    """Lösung prüfen: Signatur, Alter, Schwierigkeit, Arbeitsnachweis und nur einmal verwendbar."""
+    c, _, n = str(token or "")[:200].rpartition(":")
+    parts = c.split(".")
+    if len(parts) != 4 or not n.isdigit() or len(n) > 12:
+        return False
+    ts, rnd, bits, sig = parts
+    body = f"{ts}.{rnd}.{bits}"
+    if not (ts.isdigit() and bits.isdigit() and int(bits) >= POW_BITS and 0 <= time.time() - int(ts) <= POW_SECONDS):
+        return False
+    if not hmac.compare_digest(sig, hmac.new(pow_key().encode(), body.encode(), hashlib.sha256).hexdigest()[:32]):
+        return False
+    if int.from_bytes(hashlib.sha256(f"{c}:{n}".encode()).digest()[:4], "big") > (0xffffffff >> int(bits)):
+        return False
+    with FAILED_LOCK:
+        now = time.time()
+        for k in [k for k, v in POW_USED.items() if v < now]:
+            POW_USED.pop(k, None)
+        if c in POW_USED:
+            return False
+        POW_USED[c] = now + POW_SECONDS
+    return True
 
 
 def account_email(conn, u):
@@ -3129,7 +3242,7 @@ def backup_loop():
         threading.Event().wait(3600)
 
 
-AUTH_TABLES = ("users", "sessions", "groups", "group_perms", "user_groups", "user_perms", "secrets", "audit_log", "user_2fa", "push_subs", "mail_tasks", "pf_inbox", "mail_accounts", "mail_links")
+AUTH_TABLES = ("users", "sessions", "groups", "group_perms", "user_groups", "user_perms", "secrets", "audit_log", "user_2fa", "push_subs", "mail_tasks", "pf_inbox", "mail_accounts", "mail_links", "login_devices")
 
 
 # ---------------------------------------------------------------------------
@@ -3706,9 +3819,16 @@ class Handler(BaseHTTPRequestHandler):
         tok = self.session_token()
         if tok:
             with db() as conn:
-                r = conn.execute("SELECT u.id, u.username, u.display_name, u.is_admin, u.active, u.member_id, s.expires "
+                r = conn.execute("SELECT u.id, u.username, u.display_name, u.is_admin, u.active, u.member_id, s.expires, s.last_seen "
                                  "FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash=?", (token_hash(tok),)).fetchone()
-                if r and r["expires"] > time.time() and r["active"]:
+                now = time.time()
+                seen = r["last_seen"] if r and r["last_seen"] else 0
+                if r and r["is_admin"] and seen and now - seen > ADMIN_IDLE_HOURS * 3600:   # Admin zu lange nicht aktiv: neu anmelden
+                    conn.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash(tok),))
+                    r = None
+                if r and r["expires"] > now and r["active"]:
+                    if now - seen > 60:
+                        conn.execute("UPDATE sessions SET last_seen=? WHERE token_hash=?", (now, token_hash(tok)))
                     u = {"id": r["id"], "username": r["username"], "display_name": r["display_name"] or r["username"],
                          "is_admin": bool(r["is_admin"]), "member_id": r["member_id"]}
                     u["perms"] = effective_perms(conn, u)
@@ -3731,15 +3851,24 @@ class Handler(BaseHTTPRequestHandler):
         now = datetime.now().isoformat(timespec="seconds")
         with db() as conn:
             conn.execute("DELETE FROM sessions WHERE expires < ?", (time.time(),))
-            conn.execute("INSERT INTO sessions (token_hash, user_id, expires, created_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?)",
+            conn.execute("INSERT INTO sessions (token_hash, user_id, expires, created_at, ip, user_agent, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)",
                          (token_hash(tok), user_id, time.time() + SESSION_DAYS * 86400, now, self.client_ip(),
-                          (self.headers.get("User-Agent") or "")[:200]))
+                          (self.headers.get("User-Agent") or "")[:200], time.time()))
             conn.execute("UPDATE users SET last_login=? WHERE id=?", (now, user_id))
         return tok
 
     def send_session(self, user_id, extra=None):
-        """Neue Sitzung anlegen und das Cookie mit der Antwort setzen."""
+        """Neue Sitzung anlegen und das Cookie mit der Antwort setzen. Admin von einem neuen Gerät: Warnung an alle Admins."""
         tok = self.start_session(user_id)
+        dev, ip = device_label(self.headers.get("User-Agent")), self.client_ip()
+        with db() as conn:
+            u = conn.execute("SELECT username, display_name, is_admin FROM users WHERE id=?", (user_id,)).fetchone()
+            new = conn.execute("INSERT OR IGNORE INTO login_devices VALUES (?, ?, ?, ?)", (user_id, dev, datetime.now().isoformat(timespec="seconds"), ip)).rowcount
+            if not new:
+                conn.execute("UPDATE login_devices SET last_ip=? WHERE user_id=? AND device=?", (ip, user_id, dev))
+        if new and u and u["is_admin"]:
+            security_alert(f"Admin-Anmeldung von neuem Gerät ({u['username']})",
+                           f"„{u['display_name'] or u['username']}“ hat sich als Admin von einem neuen Gerät angemeldet: {dev}, IP {ip}.", key=f"dev:{user_id}:{dev}")
         body = json.dumps({"ok": True, **(extra or {})}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -3838,6 +3967,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         if head == "api" and p[1:2] == ["public"]:
             return self.api_public(method, p[2:])
+        if p == ["pow"] and method == "GET":   # Aufgabe für die Mensch-Abfrage (pow.js)
+            if not reset_rate_ok("pow", self.client_ip()):
+                return self.send_json({"error": "Zu viele Anfragen"}, 429)
+            return self.send_json(pow_new())
         if head == "newsletter":   # Newsletter ohne Konto: anmelden (Double-Opt-In), bestätigen, abmelden
             q = parse_qs(urlparse(self.path).query)
             arg = lambda k, n: (q.get(k) or [""])[0][:n]
@@ -4022,6 +4155,8 @@ class Handler(BaseHTTPRequestHandler):
             if login_blocked(ip):
                 return self.send_json({"error": "Zu viele Fehlversuche. Bitte in 10 Minuten erneut versuchen."}, 429)
             data = self.read_json()
+            if not pow_ok(data.get("pow")):
+                return self.send_json({"error": POW_ERROR}, 400)
             username = (data.get("username") or "").strip()[:80]
             locked_msg = f"Zu viele Fehlversuche mit diesem Benutzernamen. Bitte in {ACCOUNT_LOCK_MINUTES} Minuten erneut versuchen."
             with db() as conn:
@@ -4150,8 +4285,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_session(u["id"])
         if name == "forgot":
             # Immer dieselbe Antwort, egal ob es das Konto gibt (keine Auskunft über Konten)
+            data = self.read_json()
+            if not pow_ok(data.get("pow")):
+                return self.send_json({"error": POW_ERROR}, 400)
             if reset_rate_ok("ip", self.client_ip()):
-                request_password_reset(self.read_json().get("login"), self.base_url())
+                request_password_reset(data.get("login"), self.base_url())
             time.sleep(0.4)
             return self.send_json({"ok": True})
         if name == "reset":
@@ -4219,6 +4357,8 @@ class Handler(BaseHTTPRequestHandler):
         f = {k: (v[0] or "").strip() for k, v in parse_qs(raw).items()}
         if f.get("website"):                       # verstecktes Feld: nur Bots füllen es aus, still verwerfen
             return back("ok")
+        if not pow_ok(f.get("pow")):
+            return back("mensch")
         if not reset_rate_ok("ip", "kontakt:" + self.client_ip()):
             return back("fehler")
         name, email, phone, msg = f.get("name", "")[:100], f.get("email", "")[:150], f.get("phone", "")[:40], f.get("message", "")[:3000]
@@ -4265,6 +4405,8 @@ class Handler(BaseHTTPRequestHandler):
         f = {k: (v[0] or "").strip() for k, v in q.items()}
         if f.get("website"):
             return back("ok")
+        if not pow_ok(f.get("pow")):
+            return back("mensch")
         email, name = f.get("email", "")[:150], re.sub(r"[\x00-\x1f<>]", "", f.get("name", ""))[:80]
         if f.get("consent") != "1" or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             return back("fehler")
@@ -4334,6 +4476,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "Bitte richte zuerst unter „Mein Profil“ die Zwei-Faktor-Anmeldung ein.", "need_2fa": True}, 403)
 
             # --- eigenes Konto und Profil (alle)
+            if name == "me" and len(p) > 1 and p[1] == "sessions":   # Profil > Angemeldete Geräte: ansehen, einzeln oder alle anderen abmelden
+                mine = token_hash(self.session_token())
+                with db() as conn:
+                    if method == "GET" and len(p) == 2:
+                        rows = conn.execute("SELECT rowid AS id, token_hash, created_at, last_seen, ip, user_agent FROM sessions WHERE user_id=? AND expires > ? "
+                                            "ORDER BY COALESCE(last_seen, 0) DESC", (user["id"], time.time())).fetchall()
+                        return self.send_json([{"id": r["id"], "created": r["created_at"] or "", "last_seen": r["last_seen"] or 0, "ip": r["ip"] or "",
+                                                "device": device_label(r["user_agent"]), "current": r["token_hash"] == mine} for r in rows])
+                    if method == "POST" and p[2:] == ["others"]:
+                        n = conn.execute("DELETE FROM sessions WHERE user_id=? AND token_hash != ?", (user["id"], mine)).rowcount
+                        audit(conn, user, "Andere Geräte abgemeldet", "sessions", None, f"{n} Sitzungen")
+                        return self.send_json({"ok": True, "count": n})
+                    if method == "DELETE" and len(p) == 3 and p[2].isdigit():
+                        n = conn.execute("DELETE FROM sessions WHERE rowid=? AND user_id=? AND token_hash != ?", (int(p[2]), user["id"], mine)).rowcount
+                        if n:
+                            audit(conn, user, "Gerät abgemeldet", "sessions", None, "")
+                        return self.send_json({"ok": True})
+                return self.send_json({"error": "Unbekannter Pfad"}, 404)
             if name == "me" and len(p) > 1 and p[1] == "2fa":
                 return self.api_twofa(method, p[2:], user)
             if name == "me":
@@ -4385,6 +4545,7 @@ class Handler(BaseHTTPRequestHandler):
                     res = restore_backup(self.read_body())
                     with db() as conn:
                         audit(conn, user, "Backup eingespielt", "backup", None, f"{res.get('media', 0)} neue Bilder")
+                    security_alert("Backup eingespielt", f"{user['display_name']} hat ein Backup eingespielt, die Vereinsdaten wurden ersetzt. IP {self.client_ip()}.")
                     return self.send_json(res)
                 except ValueError as e:
                     return self.send_json({"error": str(e)}, 400)
@@ -4408,10 +4569,12 @@ class Handler(BaseHTTPRequestHandler):
                 if name == "backup" and method == "GET":
                     with db() as conn:
                         audit(conn, user, "Backup heruntergeladen", "backup")
+                    security_alert("Backup heruntergeladen", f"{user['display_name']} hat das komplette Backup (alle Vereinsdaten und Bilder) heruntergeladen. IP {self.client_ip()}.")
                     return self.api_backup()
                 if name == "export" and method == "GET":
                     with db() as conn:
                         audit(conn, user, "Daten-Export heruntergeladen", "backup")
+                    security_alert("Daten-Export heruntergeladen", f"{user['display_name']} hat alle Vereinsdaten als JSON heruntergeladen. IP {self.client_ip()}.")
                     return self.api_export()
 
             if name == "settings":
@@ -4549,6 +4712,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "Das Passwort für die Umzugsdatei braucht mindestens 10 Zeichen."}, 400)
             with db() as conn:   # vorher protokollieren, damit der Eintrag mit umzieht
                 audit(conn, user, "Komplett-Export erstellt", "backup", None, "Serverumzug")
+            security_alert("Komplett-Export erstellt", f"{user['display_name']} hat einen Komplett-Export für den Serverumzug erstellt (alle Daten mit Konten). IP {self.client_ip()}.")
             path = migrate_export(pw)
             return self.send_json({"download": f"/api/migrate/download/{path.stem[len('_umzug_'):]}", "size": path.stat().st_size})
         if method == "GET" and sub == "download" and len(p) == 2 and re.fullmatch(r"[0-9a-f]{32}", p[1]):
@@ -4579,6 +4743,7 @@ class Handler(BaseHTTPRequestHandler):
                 upload.unlink(missing_ok=True)
             with db() as conn:
                 audit(conn, user, "Komplett-Import eingespielt", "backup", None, "Serverumzug", res)
+            security_alert("Komplett-Import eingespielt", f"{user['display_name']} hat einen Komplett-Import eingespielt, der ganze Hub wurde ersetzt. IP {self.client_ip()}.")
             return self.send_json(res)
         return self.send_json({"error": "Unbekannter Pfad"}, 404)
 
@@ -5491,7 +5656,7 @@ class Handler(BaseHTTPRequestHandler):
                 if rid == me["id"]:
                     return self.send_json({"error": "Du kannst dich nicht selbst löschen."}, 400)
                 with db() as conn:
-                    for t in ("sessions", "user_groups", "user_perms", "user_2fa", "push_subs", "mail_links"):
+                    for t in ("sessions", "user_groups", "user_perms", "user_2fa", "push_subs", "mail_links", "login_devices"):
                         conn.execute(f"DELETE FROM {t} WHERE user_id=?", (rid,))
                     conn.execute("DELETE FROM mail_links WHERE user_id=?", (rid,))   # Mail-Konten bleiben, nur ohne diese Person
                     conn.execute("UPDATE members SET user_id=NULL WHERE user_id=?", (rid,))
@@ -5940,7 +6105,7 @@ class Handler(BaseHTTPRequestHandler):
             # Zugangsdaten gehören nicht in ein heruntergeladenes Backup
             c = sqlite3.connect(tmp)
             try:
-                for t in ("sessions", "users", "user_groups", "user_perms", "secrets", "audit_log", "user_2fa", "push_subs", "mail_tasks", "pf_inbox", "mail_accounts", "mail_links"):
+                for t in ("sessions", "users", "user_groups", "user_perms", "secrets", "audit_log", "user_2fa", "push_subs", "mail_tasks", "pf_inbox", "mail_accounts", "mail_links", "login_devices"):
                     c.execute(f"DELETE FROM {t}")
                 c.commit()
                 c.execute("VACUUM")
@@ -6028,6 +6193,7 @@ AUTH_PAGE = """<!doctype html>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
 <meta name="theme-color" content="#173F3A"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RSC Frya Fresena Hub"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="/web/assets/pow.js" defer></script>
 <style>
 body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:#173F3A;padding:16px}
 .auth{width:min(380px,100%);background:#fff;border-radius:14px;padding:30px 28px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
@@ -6036,41 +6202,24 @@ body{display:flex;align-items:center;justify-content:center;min-height:100vh;bac
 .auth-logo span{display:block;color:#8a6d3b;font-size:11px;letter-spacing:2px;text-transform:uppercase}
 .auth .field{margin-bottom:12px}.auth .btn{width:100%;justify-content:center;padding:10px;margin-top:6px}
 .err{color:#b00020;font-size:13px;min-height:18px;margin-top:8px}
+.pow-box{margin:4px 0 10px;font-size:14px}.pow-box .check{display:flex;gap:8px;align-items:center}.pow-msg{display:block;color:#666;margin-top:2px}
+.pow-box.ok .pow-msg{color:#1d7a46}.pow-box.err .pow-msg{color:#b00020}
 </style></head><body>
-<form class="auth" id="f" method="post" action="/auth/none">
+<form class="auth" id="f" method="post" action="/auth/none" data-pow-manual data-action="%%ACTION%%" data-next="%%NEXT%%">
   <div class="auth-logo"><img src="/static/logo.png" alt=""><div><b>RSC Frya Fresena</b><span>Hub</span></div></div>
   %%BODY%%
   <div class="err" id="err"></div>
 </form>
-<script>
-let action = '%%ACTION%%';
-document.getElementById('f').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const fd = Object.fromEntries(new FormData(document.getElementById('f')));
-  if (fd.password2 !== undefined && fd.password !== fd.password2) { document.getElementById('err').textContent = 'Die Passwörter stimmen nicht überein.'; return false; }
-  const r = await fetch(action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TMH': '1' }, body: JSON.stringify(fd) });
-  const d = await r.json().catch(() => ({}));
-  if (r.ok && d.need_2fa && document.getElementById('s2')) {   // Anmeldung: Passwort stimmt, jetzt der Code aus der App
-    action = '/auth/login2';
-    document.querySelectorAll('#s1 input').forEach(i => { i.disabled = true; });
-    document.getElementById('s1').hidden = true;
-    document.getElementById('s2').hidden = false;
-    document.querySelectorAll('#s2 input').forEach(i => { i.disabled = false; });
-    document.getElementById('tk').value = d.ticket;
-    document.getElementById('c').focus();
-    document.getElementById('err').textContent = '';
-    return;
-  }
-  if (r.ok) location.href = d.next || '%%NEXT%%';
-  else if (d.restart) { document.getElementById('err').textContent = d.error; setTimeout(() => location.reload(), 2500); }
-  else document.getElementById('err').textContent = d.error || 'Fehler';
-});
-</script></body></html>"""
+<script src="/web/assets/auth.js" defer></script></body></html>"""
+
+# Skripte der Anmeldeseiten mit Versionsstempel (sonst hält der Browser alte Fassungen)
+AUTH_PAGE = AUTH_PAGE.replace("/web/assets/auth.js\"", f"/web/assets/auth.js?v={VERSION}\"").replace("/web/assets/pow.js\"", f"/web/assets/pow.js?v={VERSION}\"")
 
 LOGIN_PAGE = (AUTH_PAGE.replace("%%ACTION%%", "/auth/login").replace("%%NEXT%%", "/hub").replace("%%BODY%%", """
   <div id="s1">
   <div class="field"><label for="u">Benutzername</label><input class="input" id="u" name="username" autocomplete="username" required autofocus></div>
   <div class="field"><label for="p">Passwort</label><input class="input" id="p" name="password" type="password" autocomplete="current-password" required></div>
+  <div data-pow><noscript>Bitte JavaScript einschalten.</noscript></div>
   <button class="btn primary">Anmelden</button>
   <p class="small" style="text-align:center;margin:14px 0 0"><a href="/passwort-vergessen">Passwort vergessen?</a></p>
   </div>
@@ -6087,6 +6236,7 @@ FORGOT_PAGE = (AUTH_PAGE.replace("%%ACTION%%", "/auth/forgot").replace("%%NEXT%%
   <p style="margin-top:0"><b>Passwort vergessen?</b></p>
   <p class="muted small">Gib deinen Benutzernamen oder deine E-Mail-Adresse ein. Du bekommst dann einen Link, mit dem du ein neues Passwort festlegst.</p>
   <div class="field"><label for="l">Benutzername oder E-Mail</label><input class="input" id="l" name="login" autocomplete="username" required autofocus></div>
+  <div data-pow><noscript>Bitte JavaScript einschalten.</noscript></div>
   <button class="btn primary">Link schicken</button>
   <p class="small" style="text-align:center;margin:14px 0 0"><a href="/login">Zurück zur Anmeldung</a></p>"""))
 

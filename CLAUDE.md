@@ -7,7 +7,7 @@ Betreiber: Silas (Admin). Sprache der Oberfläche, Texte und Antworten: **Deutsc
 ## Arbeitsweise mit Silas
 
 - Texte ohne Gedankenstriche (– und —), das wirkt nach KI. `noDashes()` im Frontend.
-- Rechner: Windows 11, PowerShell 5.1. Git über GitHub Desktop: `C:\Users\silas\AppData\Local\GitHubDesktop\app-3.6.10\resources\app\git\cmd\git.exe`.
+- Rechner: Windows 11, PowerShell 5.1. Git über GitHub Desktop: `C:\Users\silas\AppData\Local\GitHubDesktop\app-<Version>\resources\app\git\cmd\git.exe` (neueste Version nehmen, der Ordner wechselt bei Updates).
 - **Commit nur nach „Ja, committen“.** Pushen macht Silas in GitHub Desktop. Ordner `.claude/` nie committen.
 - **Kein lokaler Testserver, keine Vorschau, keine Testskripte gegen einen laufenden Server.** Nur Syntaxprüfungen und kleine Selbsttests einzelner Funktionen, am Ende sagen, was nicht getestet ist.
 - Vor Löschen, Überschreiben oder Stoppen bestehender Dienste fragen. Auf dem VPS nichts selbst ausführen, Silas macht das.
@@ -89,6 +89,10 @@ Betreiber: Silas (Admin). Sprache der Oberfläche, Texte und Antworten: **Deutsc
   dann `GET ?t=`, 2 Minuten, `reauth_ticket_use`), Einspielen und Umzug-Import mit Header `X-Reauth` (Base64-JSON), Umzug-Export mit `auth_password`/`auth_code`.
   Im Hub `adminReauth()`, Download-Knöpfe mit `data-dl="backup|export"`.
 - Passwort-Hash `scrypt32768$salt$hash` (`SCRYPT_N`), alte `scrypt$` (2^14) werden beim Login erneuert (`pw_needs_rehash`).
+- Mensch-Abfrage `pow_ok` (Aufgabe `GET /pow`, `POW_BITS` 18, 10 Minuten, nur einmal) bei Login, Passwort vergessen, Kontakt und Newsletter.
+  Im Browser `web/assets/pow.js` mit Platz `<div data-pow>` im Formular (`website.POW_BOX`), Anmeldeseiten über `web/assets/auth.js` (kein Inline-Skript).
+- Sitzungen mit `last_seen`, Admins nach `ADMIN_IDLE_HOURS` (8) ohne Nutzung abgemeldet, bekannte Geräte in `login_devices`, Profil > Angemeldete Geräte (`/api/me/sessions`).
+  Auffälliges über `security_alert` an alle Admins (Push und Mail, 30 Minuten Sperre je Schlüssel, steht auch im Protokoll).
 - Uploads nur über `upload_sniff` (Inhalt statt Endung, `UPLOAD_MAX_MB`). Fehler an den Browser nur allgemein, Details über `record_error` unter Admin > Fehler.
 
 ## Konventionen

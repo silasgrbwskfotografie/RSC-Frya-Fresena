@@ -281,3 +281,7 @@ form.contact label.check input { width: auto; margin-top: 3px; accent-color: var
 @media (min-width: 1200px) {
   .site-nav a { padding: 10px 13px; }
 }
+
+/* Mensch-Abfrage (pow.js) */
+.pow-box{margin:8px 0 4px}.pow-box .check{display:flex;gap:8px;align-items:center}.pow-box .pow-msg{display:block;font-size:.85rem;opacity:.8;min-height:1.2em}
+.pow-box.ok .pow-msg{color:#1d7a46;opacity:1}.pow-box.err .pow-msg{color:#b00020;opacity:1}

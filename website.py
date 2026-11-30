@@ -346,6 +346,7 @@ def layout(slug, title, description, body, info, extra_head="", canonical=None, 
   <p class="copy">© {datetime.now().year} {e(club)}</p>
 </footer>
 <script src="{asset('site.js')}" defer></script>
+<script src="{asset('pow.js')}" defer></script>
 </body></html>"""
 
 
@@ -567,9 +568,14 @@ def page_membership(info, fees, form_url):
     return layout("mitgliedschaft", "Mitgliedschaft", seo_desc(info, "mitgliedschaft", "Mitglied werden beim RSC Frya Fresena: Beitragsarten und Beitrittsantrag."), body, info)
 
 
+# Mensch-Abfrage (web/assets/pow.js, Prüfung pow_ok in server.py): Platz für den Haken, ohne JavaScript nur ein Hinweis
+POW_BOX = '<div data-pow class="pow-box"><noscript><p class="small">Bitte JavaScript einschalten, damit das Formular gesendet werden kann.</p></noscript></div>'
+POW_MSG = '<p class="msg err">Bitte setz den Haken „Ich bin ein Mensch“ und sende das Formular noch einmal.</p>'
+
+
 def page_contact(info, sent=None, preselect=""):
     form_msg = {"ok": '<p class="msg ok">Danke! Deine Nachricht ist angekommen, wir melden uns bei dir.</p>',
-                "fehler": '<p class="msg err">Das hat nicht geklappt. Bitte prüfe deine Angaben und versuche es noch einmal.</p>'}.get(sent, "")
+                "fehler": '<p class="msg err">Das hat nicht geklappt. Bitte prüfe deine Angaben und versuche es noch einmal.</p>', "mensch": POW_MSG}.get(sent, "")
     pick = next((v for v, short, _, _ in CONTACT_TOPICS if short == preselect), CONTACT_TOPICS[0][0])
     mail, phone = (info.get("site_contact_email") or "").strip(), (info.get("site_phone") or "").strip()
     addr, maps = (info.get("site_address") or "").strip(), maps_url(info)
@@ -589,6 +595,7 @@ def page_contact(info, sent=None, preselect=""):
       <label>Nachricht<textarea name="message" rows="6" required maxlength="3000" placeholder="Erzähl uns kurz, worum es geht."></textarea></label>
       <label class="hp" aria-hidden="true">Bitte leer lassen<input name="website" tabindex="-1" autocomplete="off"></label>
       <label class="check"><input type="checkbox" name="consent" value="1" required> <span>Ich bin einverstanden, dass meine Angaben zur Beantwortung meiner Anfrage gespeichert werden. Mehr in der <a href="/datenschutz">Datenschutzerklärung</a>.</span></label>
+      {POW_BOX}
       <p class="small muted">E-Mail oder Telefon reicht. Bei Kindern und Jugendlichen melden sich bitte die Eltern bei uns.</p>
       <button class="btn dark" type="submit">Nachricht senden</button>
     </form></div>
@@ -694,7 +701,7 @@ def page_newsletter(info, n):
     mode = n.get("mode") or "form"
     msgs = {"ok": '<p class="msg ok">Fast geschafft! Wir haben dir eine E-Mail geschickt. Bitte bestätige darin deine Anmeldung, erst dann bekommst du den Newsletter.</p>',
             "fehler": '<p class="msg err">Das hat nicht geklappt. Bitte gib eine gültige E-Mail-Adresse an und bestätige die Einwilligung.</p>',
-            "gruppe": '<p class="msg err">Bitte wähle mindestens ein Thema aus.</p>',
+            "gruppe": '<p class="msg err">Bitte wähle mindestens ein Thema aus.</p>', "mensch": POW_MSG,
             "bestaetigt": '<p class="msg ok">Danke! Deine Anmeldung ist bestätigt. Du bekommst ab jetzt unseren Newsletter.</p>',
             "abgemeldet": '<p class="msg ok">Du bist abgemeldet und bekommst keinen Newsletter mehr.</p>',
             "abgelaufen": '<p class="msg err">Dieser Bestätigungslink ist abgelaufen oder wurde schon benutzt. Melde dich einfach noch einmal an.</p>'}
@@ -720,6 +727,7 @@ def page_newsletter(info, n):
       <label>Vorname (optional)<input name="name" maxlength="80" autocomplete="given-name"></label></div>
     <label class="hp" aria-hidden="true">Bitte leer lassen<input name="website" tabindex="-1" autocomplete="off"></label>
     <label class="check"><input type="checkbox" name="consent" value="1" required> <span>{e(NL_CONSENT)} Mehr in der <a href="/datenschutz">Datenschutzerklärung</a>.</span></label>
+    {POW_BOX}
     <button class="btn dark" type="submit">Newsletter abonnieren</button>
     <p class="small muted">Du bekommst gleich eine E-Mail mit einem Bestätigungslink. Erst nach dem Klick bist du angemeldet.</p>
   </form>"""

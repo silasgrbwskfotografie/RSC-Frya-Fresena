@@ -64,6 +64,7 @@ App.pages.profile = async (view) => {
       </div>
     </div>
     <div class="card" id="tf_card" style="margin-bottom:16px"></div>
+    <div class="card" id="sess_card" style="margin-bottom:16px"></div>
     <div class="card"><h2>Meine Daten</h2>
       ${m ? `<form class="form" id="pf_form" onsubmit="return false">
           <div class="field"><label>Name</label><input class="input" value="${esc(fullName(m))}" disabled></div>
@@ -90,6 +91,7 @@ App.pages.profile = async (view) => {
   pushCard($('#push_card'));
   tabbarCard($('#tabbar_card'));
   twofaCard($('#tf_card'), prof.account.username);
+  sessionsCard($('#sess_card'));
   if ($('#nf_save')) $('#nf_save').onclick = async () => {
     try {
       if (!$('#pf_acc_email').value.trim() && $$('[data-nf]').some(c => c.checked)) return alert('Bitte oben bei „Konto“ zuerst eine E-Mail-Adresse eintragen und speichern.');
@@ -184,3 +186,20 @@ async function twofaCard(box, username) {
   };
 }
 
+/* Angemeldete Geräte: wo das Konto gerade angemeldet ist, einzeln oder alle anderen abmelden */
+async function sessionsCard(box) {
+  let list; try { list = await api('me/sessions'); } catch { box.style.display = 'none'; return; }
+  const ago = t => { if (!t) return 'unbekannt'; const m = Math.round((Date.now() / 1000 - t) / 60);
+    return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Minuten` : m < 1440 ? `vor ${Math.round(m / 60)} Stunden` : `vor ${Math.round(m / 1440)} Tagen`; };
+  box.innerHTML = `<h2>Angemeldete Geräte</h2>
+    <p class="muted small">Hier bist du gerade angemeldet. Kennst du ein Gerät nicht, melde es ab und ändere dein Passwort.${App.me.is_admin ? ' Als Admin wirst du nach 8 Stunden ohne Nutzung automatisch abgemeldet.' : ''}</p>
+    <div class="list">${list.map(s => `<div class="list-item"><div class="grow"><b>${esc(s.device)}</b>${s.current ? ' <span class="badge ok">dieses Gerät</span>' : ''}
+      <div class="muted small">zuletzt ${ago(s.last_seen)} | IP ${esc(s.ip)} | angemeldet seit ${fmtStamp(s.created)}</div></div>
+      ${s.current ? '' : `<button class="btn sm ghost danger" data-sx="${s.id}">Abmelden</button>`}</div>`).join('')}</div>
+    ${list.length > 1 ? '<div class="btn-row" style="margin-top:10px"><button class="btn" id="sx_all">Alle anderen Geräte abmelden</button></div>' : ''}`;
+  $$('[data-sx]', box).forEach(b => b.onclick = async () => { await api('me/sessions/' + b.dataset.sx, 'DELETE'); toast('Abgemeldet'); sessionsCard(box); });
+  if ($('#sx_all', box)) $('#sx_all', box).onclick = async () => {
+    if (!confirmBox('Alle anderen Geräte abmelden? Dieses Gerät bleibt angemeldet.')) return;
+    const r = await api('me/sessions/others', 'POST'); toast(`${r.count} Gerät${r.count === 1 ? '' : 'e'} abgemeldet`); sessionsCard(box);
+  };
+}

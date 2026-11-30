@@ -2,6 +2,7 @@
 Prüft Start, Webseite, Anmeldung, Hub, Rechte, Bestätigung für Downloads und dass dabei kein Serverfehler entsteht.
 Aufruf: python tests/smoke.py http://127.0.0.1:8765 <Admin-Benutzer> <Admin-Passwort>"""
 import base64
+import hashlib
 import http.cookiejar
 import json
 import re
@@ -37,6 +38,15 @@ def check(cond, name):
     print("ok  ", name)
 
 
+def solve():
+    st, _, b = req("/pow")
+    d = json.loads(b)
+    lim, n = 0xffffffff >> d["d"], 0
+    while int.from_bytes(hashlib.sha256(f"{d['c']}:{n}".encode()).digest()[:4], "big") > lim:
+        n += 1
+    return f"{d['c']}:{n}"
+
+
 st, h, b = req("/healthz")
 check(st == 200 and json.loads(b)["ok"], "Healthcheck")
 for path in ("/", "/verein", "/reitunterricht", "/pferde", "/anlage", "/termine", "/news", "/mitgliedschaft", "/kontakt",
@@ -53,10 +63,16 @@ st, h, b = req("/hub")
 check(st in (302, 303) and "/login" in h.get("Location", ""), "Hub ohne Anmeldung leitet um")
 st, h, b = req("/api/me")
 check(st == 401, "API ohne Anmeldung 401")
-st, h, b = req("/auth/login", "POST", {"username": USER, "password": "falsch-falsch"}, {"X-TMH": "1"})
-check(st in (401, 429), "Login mit falschem Passwort abgelehnt")
+st, h, b = req("/login")
+check(st == 200 and b"auth.js" in b and b"pow.js" in b and b"<script>" not in b, "Login-Seite ohne Inline-Skript")
 st, h, b = req("/auth/login", "POST", {"username": USER, "password": PW}, {"X-TMH": "1"})
-check(st == 200 and json.loads(b).get("ok"), "Login")
+check(st == 400, "Login ohne Mensch-Abfrage abgelehnt")
+st, h, b = req("/auth/login", "POST", {"username": USER, "password": "falsch-falsch", "pow": solve()}, {"X-TMH": "1"})
+check(st in (401, 429), "Login mit falschem Passwort abgelehnt")
+st, h, b = req("/auth/login", "POST", {"username": USER, "password": PW, "pow": solve()}, {"X-TMH": "1"})
+check(st == 200 and json.loads(b).get("ok"), "Login mit Mensch-Abfrage")
+st, h, b = req("/kontakt", "POST", b"name=Test&message=Hallo&email=test%40example.org&consent=1", {"Content-Type": "application/x-www-form-urlencoded"})
+check(st in (302, 303) and "gesendet=mensch" in h.get("Location", ""), "Kontakt ohne Mensch-Abfrage abgelehnt")
 st, h, b = req("/hub")
 check(st == 200 and b"app.js" in b, "Hub")
 for src in re.findall(rb'<script src="([^"]+)"', b):
@@ -65,7 +81,7 @@ for src in re.findall(rb'<script src="([^"]+)"', b):
 st, h, b = req("/api/me")
 check(st == 200 and json.loads(b)["is_admin"], "Eigenes Konto")
 for path in ("/api/dashboard", "/api/navcounts", "/api/settings", "/api/admin/info", "/api/admin/errors",
-             "/api/members", "/api/horses", "/api/arena_bookings", "/api/lesson_groups", "/api/events", "/api/fee_types"):
+             "/api/me/sessions", "/api/members", "/api/horses", "/api/arena_bookings", "/api/lesson_groups", "/api/events", "/api/fee_types"):
     st, h, b = req(path)
     check(st == 200, f"API {path}")
 st, h, b = req("/api/members", "POST", {"first_name": "Test"})

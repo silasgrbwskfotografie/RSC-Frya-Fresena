@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.3
+
+- Mensch-Abfrage ohne fremde Dienste: Haken „Ich bin ein Mensch“ bei Anmeldung, Passwort vergessen, Kontaktformular und Newsletter.
+  Der Browser löst eine kleine, vom Server signierte Rechenaufgabe (`/pow`, `web/assets/pow.js`), jede gilt 10 Minuten und nur einmal.
+- Das Skript der Anmeldeseiten liegt jetzt in `web/assets/auth.js` statt in der Seite.
+- Mein Profil > Angemeldete Geräte: wo das Konto angemeldet ist, mit letzter Nutzung, einzeln oder alle anderen abmelden.
+- Admins werden nach 8 Stunden ohne Nutzung abgemeldet.
+- Sicherheitswarnungen an alle Admins (Push und Mail, gleiche Warnung höchstens alle 30 Minuten): Admin-Anmeldung von neuem Gerät,
+  viele Fehlversuche einer IP, gesperrtes Konto, Backup, Export, Einspielen und Serverumzug.
+- Datenschutzerklärung um Mensch-Abfrage und Anmeldung im geschützten Bereich ergänzt (unveränderte alte Fassung wird ersetzt).
+
 ## 1.2
 
 - Sicherheit: Backup herunterladen, Daten-Export, Backup einspielen und Serverumzug (Export und Import) nur nach erneuter Eingabe des eigenen Passworts

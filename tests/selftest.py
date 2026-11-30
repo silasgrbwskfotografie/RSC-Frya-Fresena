@@ -51,6 +51,25 @@ check(server.reauth_ticket_use(t, 1, "backup") and not server.reauth_ticket_use(
 t = server.reauth_ticket_new(1, "export")
 check(not server.reauth_ticket_use(t, 1, "backup"), "Schein anderer Zweck")
 
+# Mensch-Abfrage
+ch = server.pow_new()
+lim = 0xffffffff >> ch["d"]
+n = 0
+while int.from_bytes(hashlib.sha256(f"{ch['c']}:{n}".encode()).digest()[:4], "big") > lim:
+    n += 1
+tok = f"{ch['c']}:{n}"
+check(server.pow_ok(tok), "Mensch-Abfrage gelöst")
+check(not server.pow_ok(tok), "Mensch-Abfrage nur einmal")
+check(not server.pow_ok("") and not server.pow_ok("a:1") and not server.pow_ok(None), "Mensch-Abfrage Unsinn")
+c, _, _ = tok.rpartition(":")
+fake = c[:-1] + ("0" if c[-1] != "0" else "1")
+check(not server.pow_ok(f"{fake}:{n}"), "Mensch-Abfrage falsche Signatur")
+
+# Gerätename
+check(server.device_label("Mozilla/5.0 (Windows NT 10.0) Chrome/120.0 Safari/537.36") == "Chrome auf Windows", "Gerätename Windows")
+check(server.device_label("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1") == "Safari auf iPhone", "Gerätename iPhone")
+check(server.device_label(None) == "Unbekanntes Gerät", "Gerätename leer")
+
 # Uploads nach Inhalt
 S = server.upload_sniff
 check(S(b"\x89PNG\r\n\x1a\nxxxx", ".webp") == (".png", "image"), "Upload PNG")
@@ -104,6 +123,9 @@ check(wp == d64("DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27m
 # Webseite: jede Seite mit leeren Daten bauen, ohne externe Quellen
 data = {"info": server.public_info(), "site": server.public_site(), "base": "https://example.org", "nav": server.public_nav(),
         "articles": [], "horses": [], "fees": [], "events": [], "arena": server.public_arena(), "membership_form": ""}
+check("data-pow" in website.render("kontakt", data) and "data-pow" in website.render("newsletter", data), "Formulare mit Mensch-Abfrage")
+check("Ich bin ein Mensch" in website.render("kontakt", data, "mensch"), "Hinweis Mensch-Abfrage")
+check(hashlib.sha256(server.LEGAL_DATENSCHUTZ.encode()).hexdigest() not in server.OLD_LEGAL_DATENSCHUTZ, "Datenschutz aktuell nicht als alt markiert")
 for slug in website.PAGES:
     html = website.render(slug, data)
     check("<html" in html[:400].lower() and "</html>" in html, f"Webseite /{slug}")
