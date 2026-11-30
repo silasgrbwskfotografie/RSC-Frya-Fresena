@@ -50,7 +50,7 @@ App.pages.profile = async (view) => {
         </div>
         <div class="btn-row" style="margin-top:10px"><button class="btn" id="pf_dn_save">Speichern</button></div>
         <h3 style="margin-top:22px">Passwort ändern</h3>
-        <form class="form" id="pw_form" onsubmit="return false">
+        <form class="form" id="pw_form" data-nosubmit>
           <input type="text" autocomplete="username" value="${esc(prof.account.username)}" hidden>
           <div class="field full"><label>Bisheriges Passwort</label><input class="input" type="password" id="pw_old" autocomplete="current-password"></div>
           <div class="field"><label>Neues Passwort</label><input class="input" type="password" id="pw_new" autocomplete="new-password"></div>
@@ -66,7 +66,7 @@ App.pages.profile = async (view) => {
     <div class="card" id="tf_card" style="margin-bottom:16px"></div>
     <div class="card" id="sess_card" style="margin-bottom:16px"></div>
     <div class="card"><h2>Meine Daten</h2>
-      ${m ? `<form class="form" id="pf_form" onsubmit="return false">
+      ${m ? `<form class="form" id="pf_form" data-nosubmit>
           <div class="field"><label>Name</label><input class="input" value="${esc(fullName(m))}" disabled></div>
           <div class="field"><label>Mitglied seit</label><input class="input" value="${esc(fmtDate(m.member_since) || '')}" disabled></div>
           <div class="field"><label>E-Mail</label><input class="input" id="pf_email" type="text" value="${esc(m.email || '')}"></div>
@@ -121,7 +121,7 @@ App.pages.profile = async (view) => {
 /* Zwei-Faktor-Anmeldung (TOTP) im eigenen Profil: einrichten, Wiederherstellungscodes, ausschalten */
 async function twofaCard(box, username) {
   const st = await api('me/2fa');
-  const pwField = id => `<form onsubmit="return false"><input type="text" autocomplete="username" value="${esc(username)}" hidden>
+  const pwField = id => `<form data-nosubmit><input type="text" autocomplete="username" value="${esc(username)}" hidden>
     <div class="field full"><label for="${id}">Dein Passwort zur Bestätigung</label><input class="input" type="password" id="${id}" autocomplete="current-password"></div></form>`;
   const showCodes = codes => {
     box.innerHTML = `<h2>Wiederherstellungscodes</h2>

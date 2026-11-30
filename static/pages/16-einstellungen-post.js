@@ -14,7 +14,7 @@ App.pages.settings = async (view) => {
   view.innerHTML = `
     <div class="page-head"><h1>Einstellungen<small>Vereinsdaten, Reitbetrieb, Datensicherung</small></h1>
       <div class="btn-row"><a class="btn" href="#/accounts">Konten</a><a class="btn" href="#/groups">Gruppen &amp; Rechte</a></div></div>
-    <div class="card" style="margin-bottom:16px"><form class="form" id="st_form" onsubmit="return false">${fields.map(f => fieldHtml(f, s[f.key])).join('')}</form>
+    <div class="card" style="margin-bottom:16px"><form class="form" id="st_form" data-nosubmit>${fields.map(f => fieldHtml(f, s[f.key])).join('')}</form>
       <div class="btn-row" style="margin-top:16px"><button class="btn primary" id="st_save">Speichern</button></div></div>
     <div class="card" style="margin-bottom:16px"><h2>Webseite</h2>
       <p class="muted small">Texte, Bilder und Aufbau der öffentlichen Webseite pflegst du jetzt unter Medien > Webseite.</p>

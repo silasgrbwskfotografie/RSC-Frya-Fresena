@@ -8,7 +8,7 @@ self.addEventListener('fetch', e => {
     '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>Keine Verbindung</title><body style="font-family:system-ui,sans-serif;background:#0D393A;color:#fff;display:grid;place-items:center;height:100vh;margin:0;text-align:center">' +
     '<div><h2>Keine Verbindung</h2><p>Der Hub braucht Internet. Bitte später erneut versuchen.</p>' +
-    '<button onclick="location.reload()" style="padding:10px 18px;border-radius:8px;border:0;background:#B0945C;color:#fff">Erneut laden</button></div></body></html>',
+    '<a href="/hub" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#B0945C;color:#fff;text-decoration:none">Erneut laden</a></div></body></html>',
     { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
 });
 

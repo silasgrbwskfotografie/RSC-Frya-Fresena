@@ -73,7 +73,7 @@ App.pages.newsletter = async (view, args = []) => {
           <div class="field full"><label>Gruppen</label>${groupChecks([], 'nag')}</div>
           <div class="field full"><label>Woher kommt die Einwilligung? (optional)<input class="input" id="na_note" maxlength="300" placeholder="z. B. Anmeldeliste beim Sommerfest 12.04."></label></div>
           <div class="field full"><label class="check"><input type="checkbox" id="na_c"> Die Person hat eingewilligt, den Newsletter zu bekommen.</label></div></div>
-        <div class="modal-foot"><div></div><div class="btn-row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="na_go">Eintragen</button></div></div>`);
+        <div class="modal-foot"><div></div><div class="btn-row"><button class="btn" data-do="closeModal">Abbrechen</button><button class="btn primary" id="na_go">Eintragen</button></div></div>`);
       $('#na_go').onclick = async () => {
         try { await api('newsletter/subscribers', 'POST', { email: $('#na_e').value.trim(), name: $('#na_n').value.trim(), groups: picked('nag'), note: $('#na_note').value, consent: $('#na_c').checked });
           closeModal(); toast('Eingetragen'); route(); } catch (e) { alert(e.message); }
@@ -83,7 +83,7 @@ App.pages.newsletter = async (view, args = []) => {
       const s = d.subscribers.find(x => x.id == b.dataset.se);
       openModal(`<h2>${esc(s.email)}</h2><div class="form"><div class="field full"><label>Name<input class="input" id="ne_n" maxlength="80" value="${esc(s.name)}"></label></div>
         <div class="field full"><label>Gruppen</label>${groupChecks(s.groups, 'neg')}</div></div>
-        <div class="modal-foot"><div></div><div class="btn-row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="ne_go">Speichern</button></div></div>`);
+        <div class="modal-foot"><div></div><div class="btn-row"><button class="btn" data-do="closeModal">Abbrechen</button><button class="btn primary" id="ne_go">Speichern</button></div></div>`);
       $('#ne_go').onclick = async () => { try { await api('newsletter/subscribers/' + s.id, 'PUT', { name: $('#ne_n').value, groups: picked('neg') }); closeModal(); toast('Gespeichert'); route(); } catch (e) { alert(e.message); } };
     });
     $$('[data-su]').forEach(b => b.onclick = async () => { if (!confirmBox('Diese Person vom Newsletter abmelden?')) return; await api(`newsletter/subscribers/${b.dataset.su}/unsubscribe`, 'POST'); toast('Abgemeldet'); route(); });
@@ -112,7 +112,7 @@ App.pages.newsletter = async (view, args = []) => {
         <div class="field full"><label>An welche Gruppen? (keine gewählt = alle Abonnenten)</label>${ro ? `<p>${esc(gNames(it.groups))}</p>` : groupChecks(it.groups, 'nig')}
           <small class="muted" id="ni_reach"></small></div>
       </div>
-      <div class="modal-foot"><div>${!ro && it.id ? '<button class="btn ghost danger" id="ni_del">Löschen</button>' : ''}</div><div class="btn-row"><button class="btn" onclick="closeModal()">Schließen</button>
+      <div class="modal-foot"><div>${!ro && it.id ? '<button class="btn ghost danger" id="ni_del">Löschen</button>' : ''}</div><div class="btn-row"><button class="btn" data-do="closeModal">Schließen</button>
         ${ro ? '' : '<button class="btn" id="ni_save">Speichern</button><button class="btn" id="ni_test">Test an mich</button><button class="btn primary" id="ni_send">Senden</button>'}</div></div>`);
     if (ro) return;
     const upd = () => { $('#ni_reach').textContent = `Geht an ${reach(picked('nig'))} aktive Abonnenten.`; };

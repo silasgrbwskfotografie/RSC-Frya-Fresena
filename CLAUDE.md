@@ -83,7 +83,8 @@ Betreiber: Silas (Admin). Sprache der Oberfläche, Texte und Antworten: **Deutsc
 - Schreibende Anfragen brauchen den Header `X-TMH: 1` (CSRF-Schutz). Passwörter scrypt, Sitzungen als Token-Hash, Cookie `rsc_session` HttpOnly, SameSite=Lax, Secure.
 - Zwei-Faktor-Anmeldung (TOTP), Passwort vergessen, Einladungen, Sperre nach Fehlversuchen, Änderungsprotokoll `audit_log`, Serverumzug verschlüsselt (`.rschub`) wie gehabt.
 - Link- und Dateifelder: `has_bad_link` lehnt gefährliche Schemata ab. Eingespielte Datenbanken über `db_check_import`.
-- Content-Security-Policy in `end_headers`: Webseite nur eigene Quellen, keine Inline-Skripte (JSON-LD ist erlaubt).
+- Content-Security-Policy in `end_headers`: Webseite und Hub nur eigene Skripte, keine Inline-Skripte (JSON-LD ist erlaubt), keine `on...=` im HTML.
+  Klicks im Hub über `data-do="Aktion"` (+ `data-arg`) und `DO_ACTIONS` in `app.js`, sonst `addEventListener`/`.onclick` nach dem Rendern; Formulare mit `data-nosubmit`.
 - Bankdaten (IBAN) stehen bewusst nicht im Hub, nur die SEPA-Mandatsreferenz.
 - Heikle Admin-Aktionen nur nach erneuter Bestätigung (`reauth_error`: Passwort und 2FA): Backup und Export über einmaligen Schein (`POST /api/<backup|export>/ticket`,
   dann `GET ?t=`, 2 Minuten, `reauth_ticket_use`), Einspielen und Umzug-Import mit Header `X-Reauth` (Base64-JSON), Umzug-Export mit `auth_password`/`auth_code`.

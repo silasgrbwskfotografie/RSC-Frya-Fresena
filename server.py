@@ -51,7 +51,7 @@ import urllib.error
 
 import website   # öffentliche Webseite (website.py, gleiche Ordnerebene)
 
-VERSION = "1.3"
+VERSION = "1.4"
 APP_NAME = "RSC Frya Fresena Hub"
 ENV = os.environ.get
 HOST = ENV("TMH_HOST", "127.0.0.1")
@@ -3782,13 +3782,15 @@ class Handler(BaseHTTPRequestHandler):
         # Öffentliche Seiten darf nur der Hub selbst einbetten (Vorschau unter Webseite), alles andere nie
         self.send_header("X-Frame-Options", "SAMEORIGIN" if getattr(self, "frame_ok", False) else "DENY")
         self.send_header("Referrer-Policy", "same-origin")
-        # Content-Security-Policy: Die Webseite lädt nur eigene Skripte, Schriften und Bilder. Der Hub nutzt noch Inline-Handler,
-        # dort sperrt die Regel Plugins, fremde <base>-Adressen, Formulare an fremde Ziele und das Einbetten.
+        # Content-Security-Policy: Webseite und Hub laden nur eigene Skripte (keine Inline-Skripte, keine onclick= im HTML, Klicks über data-do in app.js).
+        # Der Hub darf Bilder von https-Adressen zeigen (z. B. in Mails), Stile inline (style=""), sonst nur eigene Quellen.
         if getattr(self, "frame_ok", False):
             self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
                                                         "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
         else:
-            self.send_header("Content-Security-Policy", "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; "
+                                                        "font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; frame-src 'self'; worker-src 'self'; "
+                                                        "manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
         super().end_headers()
         if self.command == "HEAD":   # Kopfzeilen sind raus, den Inhalt verwerfen
             self.wfile = _NoBody()
@@ -4059,8 +4061,9 @@ class Handler(BaseHTTPRequestHandler):
         if method != "GET" and self.headers.get("X-TMH") != "1":
             return self.send_json({"error": "Ungültige Anfrage"}, 403)
 
-        if p == ["hub"] and method == "GET":   # der Hub (Mitgliederbereich)
-            return self.send_file(STATIC / "index.html")
+        if p == ["hub"] and method == "GET":   # der Hub (Mitgliederbereich), Skripte mit Versionsstempel (nach Updates sicher die neue Fassung)
+            html = (STATIC / "index.html").read_text(encoding="utf-8")
+            return self.send_html(re.sub(r'(<script src="/static/[^"?]+\.js)"', rf'\1?v={VERSION}"', html))
         if head == "static" and method == "GET":
             return self.serve_under(STATIC, p[1:])
         if head == "media" and method == "GET":

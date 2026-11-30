@@ -143,7 +143,7 @@ App.pages.website = async (view, args) => {
       <p class="muted small">Leere Felder erscheinen auf der Webseite als gelb markierter Platzhalter. Bitte keine Gedankenstriche verwenden.</p>
       ${SITE_TEXT_GROUPS.map(([title, url, fields], i) => `<div class="card" style="margin-bottom:16px">
         <div class="page-head" style="margin:0 0 10px"><h2 style="margin:0">${esc(title)}</h2><a class="btn sm keep" href="${url}" target="_blank" rel="noopener">Seite ansehen</a></div>
-        <form class="form" id="wt_${i}" onsubmit="return false">${fields.map(f => fieldHtml(f, data.texts[f.key])).join('')}</form></div>`).join('')}
+        <form class="form" id="wt_${i}" data-nosubmit>${fields.map(f => fieldHtml(f, data.texts[f.key])).join('')}</form></div>`).join('')}
       <div class="btn-row"><button class="btn primary" id="wt_save">Alle Texte speichern</button></div>`;
     $('#wt_save').onclick = async () => {
       const vals = Object.assign({}, ...SITE_TEXT_GROUPS.map(([, , fields], i) => readForm($('#wt_' + i), fields)));
@@ -329,7 +329,7 @@ App.pages.website = async (view, args) => {
       <div class="card"><h2>Hinweis-Leiste</h2>
         <p class="muted small">Eine goldene Leiste ganz oben auf jeder Seite, z. B. für ein Fest, ein Turnier oder einen Hinweis zum Unterricht.</p>
         <p>${active ? '<span class="badge ok">wird gerade angezeigt</span>' : '<span class="badge">nicht sichtbar</span>'}</p>
-        <form class="form" id="wn_form" onsubmit="return false">${SITE_NOTICE_FIELDS.map(f => fieldHtml(f, data.texts[f.key])).join('')}</form>
+        <form class="form" id="wn_form" data-nosubmit>${SITE_NOTICE_FIELDS.map(f => fieldHtml(f, data.texts[f.key])).join('')}</form>
         <div class="btn-row" style="margin-top:12px"><button class="btn primary" id="wn_save">Speichern</button><button class="btn" id="wn_off">Leiste entfernen</button></div></div>`;
     $('#wn_save').onclick = async () => {
       const vals = readForm($('#wn_form'), SITE_NOTICE_FIELDS);

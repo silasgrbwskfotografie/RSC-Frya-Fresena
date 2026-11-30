@@ -222,7 +222,7 @@ async function pfAssign(folder, uid, m, done) {   // uid: eine Mail oder eine Li
         ${people.map(p => `<option value="${p.id}" ${p.forward === '-' ? 'disabled' : ''}>${esc(p.name)}${p.role ? ' (' + esc(p.role) + ')' : ''}${p.forward ? (p.forward === '-' ? ' (keine E-Mail-Adresse)' : ' ✉ Weiterleitung an ' + esc(p.forward)) : ''}</option>`).join('')}</select></div>
       <div class="field full"><label for="pa_note">Hinweis (optional)</label><textarea class="input" id="pa_note" rows="3" maxlength="1000" placeholder="z. B. Bitte bis Freitag antworten"></textarea></div>
     </div>
-    <div class="modal-foot"><div></div><div class="btn-row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="pa_save">Zuweisen</button></div></div>`);
+    <div class="modal-foot"><div></div><div class="btn-row"><button class="btn" data-do="closeModal">Abbrechen</button><button class="btn primary" id="pa_save">Zuweisen</button></div></div>`);
   $('#pa_save').onclick = async () => {
     if (!$('#pa_user').value) return alert('Bitte eine Person wählen.');
     const pick = $('#pa_user').value, note = $('#pa_note').value;   // vor closeModal merken
@@ -257,7 +257,7 @@ function pfCompose(d) {
       ${d.senders.map(x => `<option value="${x.key}" ${x.key === d.sender ? 'selected' : ''}>${esc(x.address)}${x.key === 'info' ? ' (Vereinspostfach)' : ' (eigenes Postfach)'}</option>`).join('')}</select></div></div>` : ''}
     <p class="muted small">${(d.senders || []).length > 1 ? '' : `Absender: <b>${esc(d.send_as || App._pfAddr || 'Vereinspostfach')}</b>. `}Die Mail landet zusätzlich im Ordner „Gesendet“ des Postfachs, über das sie verschickt wird.</p>
     <div id="pc_ask"></div>
-    <div class="modal-foot"><div><button class="btn ghost" id="pc_draft">Als Entwurf speichern</button></div><div class="btn-row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="pc_send">Senden</button></div></div>`);
+    <div class="modal-foot"><div><button class="btn ghost" id="pc_draft">Als Entwurf speichern</button></div><div class="btn-row"><button class="btn" data-do="closeModal">Abbrechen</button><button class="btn primary" id="pc_send">Senden</button></div></div>`);
   const body = $('#pc_body'); body.focus();
   if ($('#pc_sig')) $('#pc_sig').onchange = e => { $('#pc_sig_prev').style.display = e.target.checked ? '' : 'none'; };
   if ($('#pc_sep')) $('#pc_sep').onchange = e => { $('#pc_cc_f').style.display = e.target.checked ? 'none' : ''; };   // einzeln senden geht ohne Cc
@@ -377,7 +377,7 @@ async function pfLists() {
     <p class="muted small">Gespeicherte Empfängerlisten. Beim Schreiben unter „Verteiler einfügen“ auswählen: jede Adresse bekommt eine eigene Mail und sieht nur sich selbst.</p>
     <div class="list">${lists.map(l => `<div class="list-item"><div class="grow"><b>${esc(l.name || 'Ohne Namen')}</b><div class="muted small">${pfListAddrs(l).length} Adressen${l.notes ? ' · ' + esc(l.notes) : ''}</div></div>
       ${can('postfach', 2) ? `<button class="btn sm" data-le="${l.id}">Bearbeiten</button>` : ''}</div>`).join('') || '<div class="muted">Noch keine Verteiler.</div>'}</div>
-    <div class="modal-foot"><div>${can('postfach', 2) ? '<button class="btn primary" id="pl_new">+ Neuer Verteiler</button>' : ''}</div><div class="btn-row"><button class="btn" onclick="closeModal()">Schließen</button></div></div>`);
+    <div class="modal-foot"><div>${can('postfach', 2) ? '<button class="btn primary" id="pl_new">+ Neuer Verteiler</button>' : ''}</div><div class="btn-row"><button class="btn" data-do="closeModal">Schließen</button></div></div>`);
   if ($('#pl_new')) $('#pl_new').onclick = () => edit({});
   $$('[data-le]').forEach(b => b.onclick = () => edit(byId(lists, b.dataset.le)));
 }

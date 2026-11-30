@@ -25,7 +25,7 @@ App.pages.emails = async (view) => {
         <div class="field"><label for="mb_port">Port</label><input class="input" id="mb_port" value="${esc(a.smtp_port || '')}" placeholder="587"></div>
         <div class="field"><label for="mb_imap">IMAP-Server (Lesen und „Gesendet“)</label><input class="input" id="mb_imap" value="${esc(a.imap_host || '')}" placeholder="leer: imap.strato.de"></div>
       </div>
-      <div class="modal-foot">${a.id ? '<button class="btn danger" id="mb_del">Löschen</button>' : '<div></div>'}<div class="btn-row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="mb_save">Speichern</button></div></div>`);
+      <div class="modal-foot">${a.id ? '<button class="btn danger" id="mb_del">Löschen</button>' : '<div></div>'}<div class="btn-row"><button class="btn" data-do="closeModal">Abbrechen</button><button class="btn primary" id="mb_save">Speichern</button></div></div>`);
     $('#mb_save').onclick = async () => {
       const body = { address: $('#mb_addr').value, username: $('#mb_user').value, password: $('#mb_pw').value,
         smtp_host: $('#mb_smtp').value || 'smtp.strato.de', smtp_port: $('#mb_port').value || '587', smtp_security: 'starttls', imap_host: $('#mb_imap').value };
@@ -124,7 +124,7 @@ App.pages.notes = async (view) => {
           <small class="muted">Der Titel bleibt lesbar. Ohne Passwort ist der Inhalt verloren.</small></div>
         <div class="field"><label class="check"><input type="checkbox" id="nt_pin" ${Number(n.pinned) ? 'checked' : ''}> 📌 Oben anheften</label></div>
       </div>
-      <div class="modal-foot">${n.id ? '<button class="btn danger" id="nt_del">Löschen</button>' : '<div></div>'}<div class="btn-row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="nt_save">Speichern</button></div></div>`);
+      <div class="modal-foot">${n.id ? '<button class="btn danger" id="nt_del">Löschen</button>' : '<div></div>'}<div class="btn-row"><button class="btn" data-do="closeModal">Abbrechen</button><button class="btn primary" id="nt_save">Speichern</button></div></div>`);
     $('#nt_save').onclick = async () => {
       const title = $('#nt_title').value.trim(), text = $('#nt_body').value, enc = $('#nt_enc').checked, pinned = $('#nt_pin').checked ? 1 : 0;
       const keep = { title, text, enc, pinned };

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.4
+
+- Strenge Content-Security-Policy auch im Hub: nur eigene Skripte, keine Inline-Skripte und keine `onclick=` im HTML.
+  Klicks laufen über `data-do` (Liste `DO_ACTIONS` in `app.js`), Formulare ohne Absenden über `data-nosubmit`, das Design-Skript liegt in `static/theme.js`.
+- Skripte des Hubs mit Versionsstempel (`?v=`), damit Browser nach einem Update sicher die neue Fassung laden.
+- Hinweisseite ohne Netz (App auf dem Startbildschirm) mit Link statt Skript.
+
 ## 1.3
 
 - Mensch-Abfrage ohne fremde Dienste: Haken „Ich bin ein Mensch“ bei Anmeldung, Passwort vergessen, Kontaktformular und Newsletter.

@@ -32,7 +32,7 @@ async function accountDialog(user, member) {
         <small class="muted">Steht in der Signatur unter dem Namen. Leer lassen, dann stehen dort die Gruppen (ohne „Wartung“).</small></div>
       <div class="field"><label class="check"><input type="checkbox" id="ac_admin" ${u.is_admin ? 'checked' : ''}> Admin (darf alles, inkl. Konten und Einstellungen)</label></div>
       <div class="field"><label class="check"><input type="checkbox" id="ac_active" ${Number(u.active) ? 'checked' : ''}> Zugang aktiv</label></div>
-      ${!isNew ? `<div class="field full"><label>Mail-Konten</label><div class="muted small">${u.own_mail ? esc(u.own_mail) : 'keins, Antworten gehen über das Vereinspostfach'} · zuweisen unter <a href="#/emails" onclick="closeModal()">E-Mails</a></div></div>` : ''}
+      ${!isNew ? `<div class="field full"><label>Mail-Konten</label><div class="muted small">${u.own_mail ? esc(u.own_mail) : 'keins, Antworten gehen über das Vereinspostfach'} · zuweisen unter <a href="#/emails" data-do="closeModal">E-Mails</a></div></div>` : ''}
       ${!isNew ? `<div class="field full"><label>Anmeldung</label><div class="btn-row" style="align-items:center">
         ${u.twofa ? '<span class="badge ok">Zwei-Faktor an</span> <button class="btn sm" id="ac_2fa">Zwei-Faktor zurücksetzen</button>'
           : `<span class="badge ${u.twofa_required ? 'warn' : ''}">Zwei-Faktor aus${u.twofa_required ? ' (Pflicht)' : ''}</span>`}
@@ -40,7 +40,7 @@ async function accountDialog(user, member) {
     </div>
     <div class="modal-foot">
       <div class="btn-row">${!isNew ? '<button class="btn danger" id="ac_del">Löschen</button><button class="btn" id="ac_inv">Neuer Einladungslink</button>' : ''}</div>
-      <div class="btn-row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="ac_save">${isNew ? 'Einladung erstellen' : 'Speichern'}</button></div>
+      <div class="btn-row"><button class="btn" data-do="closeModal">Abbrechen</button><button class="btn primary" id="ac_save">${isNew ? 'Einladung erstellen' : 'Speichern'}</button></div>
     </div>`);
   const box = $('#modalBox');
   const calc = () => {
@@ -117,7 +117,7 @@ function showInvite(name, username, link, res = {}) {
     <textarea class="input" id="inv_txt" rows="7" style="width:100%">${esc(text)}</textarea>
     <div class="modal-foot"><div class="btn-row"><button class="btn" id="inv_link">Nur Link kopieren</button>
       <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">Per WhatsApp senden</a></div>
-      <div class="btn-row"><button class="btn primary" id="inv_copy">Nachricht kopieren</button><button class="btn" onclick="closeModal()">Fertig</button></div></div>`);
+      <div class="btn-row"><button class="btn primary" id="inv_copy">Nachricht kopieren</button><button class="btn" data-do="closeModal">Fertig</button></div></div>`);
   $('#inv_copy').onclick = () => copyText($('#inv_txt').value);
   $('#inv_link').onclick = () => copyText(link);
 }

@@ -59,7 +59,7 @@ App.pages.wartung = async (view) => {
     </div>
     <div class="grid2">
       <div class="card"><h2>Text der Wartungsseite</h2>
-        <form class="form" id="mt_form" onsubmit="return false">${MAINT_FIELDS.map(f => fieldHtml(f, f.key === 'until' && m.until.length === 10 ? m.until + 'T00:00' : m[f.key])).join('')}</form>
+        <form class="form" id="mt_form" data-nosubmit>${MAINT_FIELDS.map(f => fieldHtml(f, f.key === 'until' && m.until.length === 10 ? m.until + 'T00:00' : m[f.key])).join('')}</form>
         ${ed ? '<div class="btn-row"><button class="btn primary" id="mt_save">Text speichern</button><button class="btn ghost" id="mt_until_clear">Zeitpunkt leeren</button></div>' : ''}
         <p class="muted small" style="margin-top:12px">Darunter steht automatisch die Kontakt-E-Mail aus den Webseiten-Texten, unten Impressum und Datenschutz.</p>
       </div>
@@ -368,8 +368,8 @@ async function adminUpdates(view) {
     openModal(`<h2>${esc(label(act))}</h2>
       <p>${({ hub: 'Holt den neuen Stand von GitHub, sichert vorher die Datenbank und startet den Hub neu.', caddy: 'Lädt das neue Caddy-Image und startet den Webserver neu. Die Webseite ist dabei wenige Sekunden weg.',
         system: 'Spielt alle System-Updates ein (auch Docker). Danach ist eventuell ein Neustart nötig.', reboot: 'Startet den ganzen Server neu. Webseite und Hub sind etwa eine Minute nicht erreichbar.' })[act] || ''}</p>
-      <form class="form" onsubmit="return false"><div class="field full"><label>Dein Passwort zur Bestätigung<input class="input" type="password" id="up_pw" autocomplete="current-password"></label></div></form>
-      <div class="modal-foot"><div></div><div class="btn-row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="up_go">${esc(label(act))}</button></div></div>`);
+      <form class="form" data-nosubmit><div class="field full"><label>Dein Passwort zur Bestätigung<input class="input" type="password" id="up_pw" autocomplete="current-password"></label></div></form>
+      <div class="modal-foot"><div></div><div class="btn-row"><button class="btn" data-do="closeModal">Abbrechen</button><button class="btn primary" id="up_go">${esc(label(act))}</button></div></div>`);
     $('#up_pw').focus();
     $('#up_go').onclick = () => send(act, $('#up_pw').value);
   });

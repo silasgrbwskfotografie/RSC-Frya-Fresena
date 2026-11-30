@@ -134,4 +134,11 @@ pick = next(v for v, short, _, _ in website.CONTACT_TOPICS if short == "probestu
 check(f'value="{website.e(pick)}" checked' in website.render("kontakt", {**data, "preselect": "probestunde"}), "Kontaktformular Vorauswahl")
 check(website.CONTACT_TOPICS and [t[0] for t in website.CONTACT_TOPICS] == list(server.CONTACT_TOPICS), "Anliegen in server.py und website.py gleich")
 
+# Hub ohne Inline-Handler und Inline-Skripte (strenge CSP), Klicks nur über data-do
+import re  # noqa: E402
+for f in [ROOT / "static" / "index.html", *sorted((ROOT / "static").glob("*.js")), *sorted((ROOT / "static" / "pages").glob("*.js"))]:
+    t = f.read_text(encoding="utf-8")
+    check(not re.search(r"""[\s"'`]on(click|submit|change|input|load|error|key\w+|mouse\w+|focus|blur)\s*=\s*["'`]""", t), f"keine Inline-Handler in {f.name}")
+check("<script>" not in (ROOT / "static" / "index.html").read_text(encoding="utf-8"), "index.html ohne Inline-Skript")
+
 print(f"Selbsttest ok ({ok} Prüfungen)")

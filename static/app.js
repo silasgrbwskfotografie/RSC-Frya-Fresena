@@ -43,7 +43,7 @@ async function load(table, force = false) {
 function invalidate(...tables) { tables.forEach(t => delete App.cache[t]); }
 async function loadAll(...tables) { return Promise.all(tables.map(t => load(t))); }
 
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 async function checkVersion() {
   try {
     const info = await api('');
@@ -417,6 +417,19 @@ async function adminDownload(kind) {   // kind: backup oder export; Download üb
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dl]'); if (b) { e.preventDefault(); adminDownload(b.dataset.dl); } });
 
+/* Klicks ohne Inline-Handler (strenge Content-Security-Policy, kein onclick= im HTML): data-do="Aktion", optional data-arg (JSON oder Text).
+   Nur Aktionen aus dieser Liste werden ausgeführt. Formulare mit data-nosubmit werden nie normal abgeschickt. */
+const DO_ACTIONS = { closeModal: a => closeModal(a) };
+document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest('[data-do]');
+  if (!el || !Object.prototype.hasOwnProperty.call(DO_ACTIONS, el.dataset.do)) return;
+  e.preventDefault();
+  let a = el.dataset.arg;
+  if (a !== undefined) { try { a = JSON.parse(a); } catch { /* einfacher Text */ } }
+  DO_ACTIONS[el.dataset.do](a);
+}, true);
+document.addEventListener('submit', e => { if (e.target.matches && e.target.matches('form[data-nosubmit]')) e.preventDefault(); }, true);
+
 $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
@@ -614,7 +627,7 @@ async function editRecord(table, fields, record = {}, opts = {}) {
   const ro = !!App.readOnly && !opts.allowWrite;
   openModal(`
     <h2>${esc(isNew ? (opts.newTitle || 'Neu anlegen') : (opts.editTitle || 'Bearbeiten'))}</h2>
-    <form class="form" id="recForm" onsubmit="return false">${fields.map(f => fieldHtml(f, record[f.key])).join('')}</form>
+    <form class="form" id="recForm" data-nosubmit>${fields.map(f => fieldHtml(f, record[f.key])).join('')}</form>
     <div class="modal-foot">
       <div>${!isNew && !ro ? '<button class="btn danger" id="recDel">Löschen</button>' : ''}</div>
       <div class="btn-row"><button class="btn" id="recCancel">${ro ? 'Schließen' : 'Abbrechen'}</button>${ro ? '' : '<button class="btn primary" id="recSave">Speichern</button>'}</div>

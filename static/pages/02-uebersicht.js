@@ -129,7 +129,7 @@ App.pages.dashboard = async (view) => {
           <label class="check grow"><input type="checkbox" data-on="${i}" ${x.on ? 'checked' : ''}> ${esc(W[x.k].name.replace(/<[^>]*>.*$/, ''))}</label>
           <select class="input" data-wd="${i}" style="width:auto" aria-label="Breite"><option value="1" ${x.w !== 2 ? 'selected' : ''}>Normal</option><option value="2" ${x.w === 2 ? 'selected' : ''}>Breit</option></select>
           <button class="btn sm" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="nach oben">↑</button><button class="btn sm" data-mv="${i}" data-d="1" ${i < items.length - 1 ? '' : 'disabled'} aria-label="nach unten">↓</button></div>`).join('')}</div>
-        <div class="modal-foot"><div><button class="btn ghost" id="de_reset">Standard</button></div><div class="btn-row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="de_save">Speichern</button></div></div>`);
+        <div class="modal-foot"><div><button class="btn ghost" id="de_reset">Standard</button></div><div class="btn-row"><button class="btn" data-do="closeModal">Abbrechen</button><button class="btn primary" id="de_save">Speichern</button></div></div>`);
       $$('[data-on]').forEach(cb => cb.onchange = () => { items[cb.dataset.on].on = cb.checked; cb.closest('.list-item').classList.toggle('off', !cb.checked); });
       $$('[data-wd]').forEach(s => s.onchange = () => { items[s.dataset.wd].w = Number(s.value); });
       $$('[data-mv]').forEach(b => b.onclick = () => { const i = Number(b.dataset.mv), j = i + Number(b.dataset.d); [items[i], items[j]] = [items[j], items[i]]; draw(); });
