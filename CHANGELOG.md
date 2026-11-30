@@ -8,6 +8,8 @@
 - Uploads werden am echten Inhalt erkannt (nicht an Endung oder Angabe des Browsers), mit Grenze je Art. HTML, SVG, Skripte und Programme werden abgelehnt.
 - Serverfehler zeigen dem Browser keine Details mehr. Neu unter Admin > Fehler: die letzten 100 Fehler seit dem Start, mit Stelle im Code, leerbar.
 - Updates bauen das Image mit frischem Basis-Image (`docker compose build --pull`).
+- Automatische Prüfung bei jedem Push (GitHub Actions, `.github/workflows/pruefen.yml`): Syntax, Selbsttests (`tests/selftest.py`)
+  und Rauchtest gegen einen leeren Testserver auf GitHub (`tests/smoke.py`), nie gegen den echten Server.
 
 ## 1.1
 

@@ -1,0 +1,115 @@
+"""Selbsttests einzelner Funktionen (ohne laufenden Server). Aufruf: python tests/selftest.py
+Läuft auch automatisch bei jedem Push (GitHub Actions, .github/workflows/pruefen.yml)."""
+import base64
+import hashlib
+import os
+import sys
+import tempfile
+from datetime import date, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+os.environ["TMH_DATA"] = tempfile.mkdtemp(prefix="hub-selbsttest-")
+os.environ.setdefault("TMH_SERVER", "1")
+sys.path.insert(0, str(ROOT))
+import server  # noqa: E402
+import website  # noqa: E402
+
+server.init_db()
+server.time.sleep = lambda s: None   # Bremse bei Fehlversuchen im Test überspringen
+ok = 0
+
+
+def check(cond, name):
+    global ok
+    if not cond:
+        raise SystemExit(f"FEHLER: {name}")
+    ok += 1
+
+
+# Ordnernamen im Postfach (IMAP-UTF-7)
+check(server.imap_utf7_decode("Entw&APw-rfe") == "Entwürfe" and server.imap_utf7_decode("A&-B") == "A&B", "UTF-7 lesen")
+
+# Passwörter: neue Hashes, alte weiter gültig, unbekannte Stärken abgelehnt
+h = server.hash_pw("geheim12345")
+check(server.check_pw("geheim12345", h) and not server.check_pw("falsch", h) and not server.pw_needs_rehash(h), "scrypt neu")
+salt = os.urandom(16)
+old = "scrypt$" + salt.hex() + "$" + hashlib.scrypt(b"geheim12345", salt=salt, n=2 ** 14, r=8, p=1, dklen=32).hex()
+check(server.check_pw("geheim12345", old) and server.pw_needs_rehash(old), "scrypt alt")
+check(not server.check_pw("geheim12345", "scrypt1024$" + h.split("$", 1)[1]), "scrypt fremde Stärke")
+
+# Erneute Bestätigung und Download-Schein
+server.create_user("chef", "richtiges-pw-1", is_admin=True)
+with server.db() as conn:
+    uid = conn.execute("SELECT id FROM users WHERE username='chef'").fetchone()["id"]
+    check(server.reauth_error(conn, {"id": uid}, "falsch", "", "127.0.0.1") == "Das Passwort stimmt nicht.", "Bestätigung falsches Passwort")
+    check(server.reauth_error(conn, {"id": uid}, "richtiges-pw-1", "", "127.0.0.1") is None, "Bestätigung richtiges Passwort")
+t = server.reauth_ticket_new(1, "backup")
+check(not server.reauth_ticket_use(t, 2, "backup"), "Schein anderes Konto")
+t = server.reauth_ticket_new(1, "backup")
+check(server.reauth_ticket_use(t, 1, "backup") and not server.reauth_ticket_use(t, 1, "backup"), "Schein einmal")
+t = server.reauth_ticket_new(1, "export")
+check(not server.reauth_ticket_use(t, 1, "backup"), "Schein anderer Zweck")
+
+# Uploads nach Inhalt
+S = server.upload_sniff
+check(S(b"\x89PNG\r\n\x1a\nxxxx", ".webp") == (".png", "image"), "Upload PNG")
+check(S(b"%PDF-1.7", ".pdf") == (".pdf", "pdf"), "Upload PDF")
+check(S(b"PK\x03\x04", ".docx") == (".docx", "office") and S(b"PK\x03\x04", ".jar") is None, "Upload ZIP")
+check(S(b"Name;Ort\nA;B\n", ".csv") == (".csv", "text") and S(b"a;<script>", ".csv") is None, "Upload CSV")
+check(S(b"<html><script>", ".html") is None and S(b"<svg onload=x>", ".svg") is None and S(b"MZ\x90\x00", ".exe") is None, "Upload verboten")
+
+# Fehlerliste: nur Pfad, nie Parameter
+try:
+    raise ValueError("kaputt")
+except ValueError as e:
+    server.record_error("GET", "/api/x?geheim=1", e, {"username": "chef"})
+it = server.SERVER_ERRORS[0]
+check(it["path"] == "/api/x" and it["error"] == "ValueError: kaputt" and it["user"] == "chef", "Fehlerliste")
+server.SERVER_ERRORS.clear()
+
+# Beiträge: Familienbeitrag nur einmal je Familie, nichts doppelt, nur aktive Mitglieder
+fts = {1: {"amount": 120.0, "per_family": 0}, 2: {"amount": 200.0, "per_family": 1}}
+members = [
+    {"id": 1, "status": "Aktiv", "fee_type_id": 1, "family": ""},
+    {"id": 2, "status": "Aktiv", "fee_type_id": 2, "family": "Meyer"},
+    {"id": 3, "status": "Aktiv", "fee_type_id": 2, "family": "meyer "},
+    {"id": 4, "status": "Ausgetreten", "fee_type_id": 1, "family": ""},
+    {"id": 5, "status": "Passiv", "fee_type_id": 1, "family": ""},
+]
+check(server.fee_plan(members, fts, set()) == [(1, 120.0), (2, 200.0), (5, 120.0)], "Beiträge Plan")
+check(server.fee_plan(members, fts, {1, 2}) == [(5, 120.0)], "Beiträge nichts doppelt")
+
+# Hallenbelegung: Überschneidung auch mit wöchentlicher Wiederholung
+monday = date.today() + timedelta(days=7 - date.today().weekday())
+with server.db() as conn:
+    conn.execute("INSERT INTO arena_bookings (place, date, start, end, kind, repeat_until, public) VALUES (?,?,?,?,?,?,1)",
+                 ("Reithalle", monday.isoformat(), "17:00", "18:00", "Unterricht", (monday + timedelta(days=28)).isoformat()))
+    later = (monday + timedelta(days=14)).isoformat()
+    check(server.arena_conflict(conn, {"place": "Reithalle", "date": later, "start": "17:30", "end": "18:30"}), "Halle belegt (Wiederholung)")
+    check(not server.arena_conflict(conn, {"place": "Reithalle", "date": later, "start": "18:00", "end": "19:00"}), "Halle frei danach")
+    check(not server.arena_conflict(conn, {"place": "Reitplatz", "date": later, "start": "17:30", "end": "18:30"}), "anderer Ort frei")
+    check(server.arena_conflict(conn, {"place": "Reithalle", "date": later, "start": "19:00", "end": "18:00"}) != "", "Ende vor Beginn")
+    check(server.public_arena() == [], "Hallenplan ohne Freigabe leer")
+    server.set_setting(conn, "site_arena_public", "1")
+check(server.public_arena() and all("booked_by" not in a for a in server.public_arena()), "Hallenplan öffentlich ohne Namen")
+
+# Web Push: Verschlüsselung nach RFC 8291 Anhang A (Testwerte)
+d64 = lambda x: base64.urlsafe_b64decode(x + "=" * (-len(x) % 4))
+wp = server.webpush_encrypt(d64("BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"), d64("BTBZMqHH6r4Tts7J_aSIgg"),
+                            b"When I grow up, I want to be a watermelon", as_priv=int.from_bytes(d64("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"), "big"),
+                            salt=d64("DGv6ra1nlYgDCS1FRnbzlw"))
+check(wp == d64("DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN"), "Web Push RFC 8291")
+
+# Webseite: jede Seite mit leeren Daten bauen, ohne externe Quellen
+data = {"info": server.public_info(), "site": server.public_site(), "base": "https://example.org", "nav": server.public_nav(),
+        "articles": [], "horses": [], "fees": [], "events": [], "arena": server.public_arena(), "membership_form": ""}
+for slug in website.PAGES:
+    html = website.render(slug, data)
+    check("<html" in html[:400].lower() and "</html>" in html, f"Webseite /{slug}")
+    check("https://fonts." not in html and "<script src=\"http" not in html, f"Webseite /{slug} ohne externe Quellen")
+pick = next(v for v, short, _, _ in website.CONTACT_TOPICS if short == "probestunde")
+check(f'value="{website.e(pick)}" checked' in website.render("kontakt", {**data, "preselect": "probestunde"}), "Kontaktformular Vorauswahl")
+check(website.CONTACT_TOPICS and [t[0] for t in website.CONTACT_TOPICS] == list(server.CONTACT_TOPICS), "Anliegen in server.py und website.py gleich")
+
+print(f"Selbsttest ok ({ok} Prüfungen)")

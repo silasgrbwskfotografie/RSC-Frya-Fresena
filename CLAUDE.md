@@ -109,7 +109,10 @@ python -m pyflakes server.py website.py
 node --check static/app.js; Get-ChildItem static/pages/*.js | ForEach-Object { node --check $_.FullName }
 ```
 
-Selbsttests einzelner Funktionen (Wegwerf-Datenbank über `TMH_DATA`, kein Serverstart): Webseite mit leeren und vollen Daten rendern, `fee_plan`, `arena_conflict`, `public_*`.
+Selbsttests einzelner Funktionen (Wegwerf-Datenbank über `TMH_DATA`, kein Serverstart): `python -I tests/selftest.py` (Hash, Bestätigung, Uploads, `fee_plan`,
+`arena_conflict`, `public_arena`, Web Push, alle Webseiten). Neue Logik dort mit einer Prüfung ergänzen.
+`tests/smoke.py` läuft nur in GitHub Actions gegen einen leeren Testserver (`.github/workflows/pruefen.yml`), nie lokal und nie gegen den echten Server.
+Neue API-Pfade und Seiten dort ergänzen. Der Rauchtest schlägt fehl, sobald unter Admin > Fehler etwas steht.
 
 ## Ausliefern
 

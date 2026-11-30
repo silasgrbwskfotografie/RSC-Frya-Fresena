@@ -1,0 +1,59 @@
+# Automatische Prüfung bei jedem Push und Pull Request: Syntax, Selbsttests, Testserver starten und Rauchtest.
+# Läuft nur auf GitHub (eigener, leerer Testserver mit Testkonto), nie gegen den echten Server.
+name: Prüfen
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Syntax Python
+        run: |
+          python -m py_compile server.py website.py deploy/updater/rsc-updater.py tests/selftest.py tests/smoke.py
+          pip install --quiet pyflakes && python -m pyflakes server.py website.py
+
+      - name: Syntax JavaScript
+        run: for f in static/*.js static/pages/*.js web/assets/*.js; do node --check "$f" || exit 1; done
+
+      - name: Syntax Shell
+        run: for f in *.sh deploy/*.sh deploy/updater/*.sh; do bash -n "$f" || exit 1; done
+
+      - name: Versionsnummer gleich (server.py und app.js)
+        run: |
+          a=$(grep -oP '^VERSION = "\K[0-9.]+' server.py)
+          b=$(grep -oP "^const APP_VERSION = '\K[0-9.]+" static/app.js)
+          echo "server.py $a, app.js $b"
+          test "$a" = "$b"
+
+      - name: Selbsttests
+        run: python tests/selftest.py
+
+      - name: Testserver starten und Rauchtest
+        env:
+          TMH_SERVER: "1"
+          TMH_PORT: "8765"
+          TMH_DATA: ${{ runner.temp }}/hub-daten
+          TMH_ADMIN_USER: testadmin
+          TMH_ADMIN_PASSWORD: nur-fuer-den-test-123
+        run: |
+          python server.py > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/healthz >/dev/null && break; sleep 1; done
+          python tests/smoke.py http://127.0.0.1:8765 testadmin nur-fuer-den-test-123 || { echo "--- Server-Log ---"; cat server.log; exit 1; }
+          if grep -q "Traceback\|Fehler:" server.log; then echo "--- Server-Log ---"; cat server.log; exit 1; fi
