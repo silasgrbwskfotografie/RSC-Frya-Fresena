@@ -21,7 +21,7 @@ App.pages.settings = async (view) => {
       <div class="btn-row"><a class="btn primary" href="#/website">Zur Webseite im Hub</a><a class="btn" href="/" target="_blank" rel="noopener">Webseite ansehen</a></div></div>
     <div class="card"><h2>Datensicherung</h2>
       <p class="muted">Der Server legt jede Nacht automatisch eine Sicherung der Datenbank an. Das Backup-ZIP enthält alle Daten und Bilder, aber keine Passwörter.</p>
-      <div class="btn-row"><a class="btn dark" href="/api/backup">Backup herunterladen (ZIP)</a><a class="btn" href="/api/export" download="rsc-frya-fresena-hub-export.json">Daten als JSON</a>
+      <div class="btn-row"><button class="btn dark" data-dl="backup">Backup herunterladen (ZIP)</button><button class="btn" data-dl="export">Daten als JSON</button>
         <button class="btn" id="rs_btn">Backup einspielen</button><input type="file" id="rs_file" accept=".zip,.db" hidden></div>
       <div class="hint" style="margin-top:8px">Einspielen ersetzt alle Vereinsdaten durch das Backup (z. B. aus einer älteren Version). Vorher wird automatisch eine Sicherung angelegt. Konten, Gruppen und Rechte bleiben erhalten.</div>
       <div id="bk_list" class="small muted" style="margin-top:10px"></div></div>
@@ -47,7 +47,8 @@ App.pages.settings = async (view) => {
     if (pw !== $('#mg_pw2').value) return alert('Die Passwörter stimmen nicht überein.');
     $('#mg_status').textContent = 'Erstelle die Umzugsdatei, das kann bei vielen Bildern etwas dauern ...';
     try {
-      const r = await api('migrate/export', 'POST', { password: pw });
+      const a = await adminReauth('Der Komplett-Export'); if (!a) { $('#mg_status').textContent = ''; return; }
+      const r = await api('migrate/export', 'POST', { password: pw, auth_password: a.password, auth_code: a.code });
       $('#mg_status').textContent = `Fertig (${(r.size / 1048576).toFixed(1).replace('.', ',')} MB). Der Download startet.`;
       $('#mg_pw1').value = $('#mg_pw2').value = '';
       location.href = r.download;
@@ -57,8 +58,9 @@ App.pages.settings = async (view) => {
     const f = $('#mg_file').files[0], pw = $('#mg_pw3').value;
     if (!f || !pw) return alert('Bitte Umzugsdatei auswählen und Passwort eingeben.');
     if (!confirmBox(`„${f.name}“ importieren? Der komplette Stand dieses Hubs wird ersetzt, auch alle Konten.`)) return;
+    const a = await adminReauth('Der Komplett-Import'); if (!a) return;
     $('#mg_status').textContent = 'Lade hoch und prüfe die Datei ...';
-    const r = await fetch('/api/migrate/import', { method: 'POST', body: f, headers: { 'X-TMH': '1', 'Content-Type': 'application/octet-stream',
+    const r = await fetch('/api/migrate/import', { method: 'POST', body: f, headers: { 'X-TMH': '1', 'Content-Type': 'application/octet-stream', 'X-Reauth': reauthHeader(a),
       'X-Umzug-Passwort': btoa(String.fromCharCode(...new TextEncoder().encode(pw))) } });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { $('#mg_status').textContent = ''; return alert('Import fehlgeschlagen: ' + (d.error || r.status)); }
@@ -107,9 +109,10 @@ App.pages.settings = async (view) => {
   $('#rs_btn').onclick = () => $('#rs_file').click();
   $('#rs_file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    if (!confirmBox(`„${f.name}“ einspielen? Alle aktuellen Vereinsdaten werden durch das Backup ersetzt.`)) return;
+    if (!confirmBox(`„${f.name}“ einspielen? Alle aktuellen Vereinsdaten werden durch das Backup ersetzt.`)) { e.target.value = ''; return; }
+    const a = await adminReauth('Das Einspielen eines Backups'); e.target.value = ''; if (!a) return;
     toast('Spiele Backup ein ...');
-    const r = await fetch('/api/restore', { method: 'POST', headers: { 'X-TMH': '1', 'Content-Type': 'application/octet-stream' }, body: f });
+    const r = await fetch('/api/restore', { method: 'POST', headers: { 'X-TMH': '1', 'Content-Type': 'application/octet-stream', 'X-Reauth': reauthHeader(a) }, body: f });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return alert('Einspielen fehlgeschlagen: ' + (d.error || r.status));
     App.cache = {}; await loadSettings();

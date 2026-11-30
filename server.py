@@ -21,6 +21,7 @@ Konfiguration über Umgebungsvariablen:
 """
 
 import base64
+import collections
 import contextlib
 import hashlib
 import hmac
@@ -35,6 +36,7 @@ import re
 import sqlite3
 import sys
 import threading
+import traceback
 import uuid
 import webbrowser
 import zipfile
@@ -49,7 +51,7 @@ import urllib.error
 
 import website   # öffentliche Webseite (website.py, gleiche Ordnerebene)
 
-VERSION = "1.1"
+VERSION = "1.2"
 APP_NAME = "RSC Frya Fresena Hub"
 ENV = os.environ.get
 HOST = ENV("TMH_HOST", "127.0.0.1")
@@ -608,6 +610,56 @@ WRITE_ONLY_TABLES = set()
 # Felder, die nur der Server setzt (beim Speichern über die API verworfen)
 SERVER_FIELDS = {"fee_payments": ("booked_tx",), "arena_bookings": ("user_id",)}
 # Dateien aus data/media, die der Browser direkt anzeigen darf. Alles andere wird als Download ausgeliefert.
+# Uploads (/api/upload): nur bekannte Dateitypen, erkannt am echten Inhalt (nicht an Endung oder Angabe des Browsers), Grenze je Art in MB.
+# HTML, SVG, Skripte und Programme werden nie angenommen.
+UPLOAD_MAX_MB = {"image": 25, "pdf": 25, "video": 45, "office": 25, "audio": 25, "design": 45, "text": 5}
+UPLOAD_ZIP_EXT = (".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".zip", ".pages", ".key", ".numbers", ".idml")
+UPLOAD_HINT = "Bilder (JPG, PNG, GIF, WebP, HEIC), PDF, Videos (MP4, MOV, WebM), Office-Dateien, Audio, Design-Dateien (PSD, AI, EPS, INDD) und Text/CSV"
+
+
+def upload_sniff(data, suffix):
+    """(Endung, Art) aus den ersten Bytes der Datei; None = nicht erlaubt."""
+    h = data[:16]
+    if h.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png", "image"
+    if h.startswith(b"\xff\xd8\xff"):
+        return ".jpg", "image"
+    if h[:6] in (b"GIF87a", b"GIF89a"):
+        return ".gif", "image"
+    if h[:4] == b"RIFF" and h[8:12] == b"WEBP":
+        return ".webp", "image"
+    if h[:4] == b"RIFF" and h[8:12] == b"WAVE":
+        return ".wav", "audio"
+    if h[4:8] == b"ftyp":
+        brand = h[8:12]
+        if brand in (b"heic", b"heix", b"mif1", b"msf1", b"hevc"):
+            return ".heic", "image"
+        if brand.startswith(b"qt"):
+            return ".mov", "video"
+        if brand == b"M4A ":
+            return ".m4a", "audio"
+        return ".mp4", "video"
+    if h[:4] == b"\x1a\x45\xdf\xa3":
+        return ".webm", "video"
+    if h.startswith(b"%PDF-"):
+        return (".ai", "design") if suffix == ".ai" else (".pdf", "pdf")
+    if h.startswith(b"8BPS"):
+        return ".psd", "design"
+    if h.startswith(b"%!PS"):
+        return (suffix if suffix in (".eps", ".ai") else ".eps"), "design"
+    if h[:4] == b"\x06\x06\xed\xf5":
+        return ".indd", "design"
+    if h.startswith(b"ID3") or h[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return ".mp3", "audio"
+    if h.startswith(b"PK\x03\x04"):
+        return (suffix, "office") if suffix in UPLOAD_ZIP_EXT else None
+    if h.startswith(b"\xd0\xcf\x11\xe0"):
+        return (suffix, "office") if suffix in (".doc", ".xls", ".ppt") else None
+    if suffix in (".txt", ".csv", ".ics", ".vcf") and b"\x00" not in data[:4096] and not re.search(rb"<\s*(script|html|svg|iframe)", data[:4096], re.I):
+        return suffix, "text"
+    return None
+
+
 MEDIA_INLINE = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".mp4", ".mov", ".webm"}
 
 # Seiten, die auch im Wartungsmodus erreichbar bleiben (Pflichtangaben, Newsletter-Abmeldung)
@@ -774,18 +826,27 @@ def clean_values(table, data):
 # ---------------------------------------------------------------------------
 # Benutzer, Passwörter, Sitzungen
 # ---------------------------------------------------------------------------
+SCRYPT_N = 2 ** 15   # 32 MB pro Berechnung; ältere Hashes (2^14, Präfix „scrypt“) werden beim nächsten Login erneuert
+SCRYPT_MAXMEM = 64 * 1024 * 1024
+
+
 def hash_pw(pw):
     salt = secrets.token_bytes(16)
-    h = hashlib.scrypt(pw.encode("utf-8"), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
-    return f"scrypt${salt.hex()}${h.hex()}"
+    h = hashlib.scrypt(pw.encode("utf-8"), salt=salt, n=SCRYPT_N, r=8, p=1, dklen=32, maxmem=SCRYPT_MAXMEM)
+    return f"scrypt{SCRYPT_N}${salt.hex()}${h.hex()}"
+
+
+def pw_needs_rehash(stored):
+    return not (stored or "").startswith(f"scrypt{SCRYPT_N}$")
 
 
 def check_pw(pw, stored):
     try:
         algo, salt, h = (stored or "").split("$")
-        if algo != "scrypt":
+        n = {"scrypt": 2 ** 14, f"scrypt{SCRYPT_N}": SCRYPT_N}.get(algo)
+        if not n:
             return False
-        calc = hashlib.scrypt(pw.encode("utf-8"), salt=bytes.fromhex(salt), n=2 ** 14, r=8, p=1, dklen=32)
+        calc = hashlib.scrypt(pw.encode("utf-8"), salt=bytes.fromhex(salt), n=n, r=8, p=1, dklen=32, maxmem=SCRYPT_MAXMEM)
         return hmac.compare_digest(calc.hex(), h)
     except Exception:  # noqa
         return False
@@ -927,6 +988,44 @@ def account_locked(conn, u, username):
             g = GHOST_FAILS.get((username or "").lower())
             return bool(g and g[2] > now)
     return bool(u["locked_until"] and u["locked_until"] > now)
+
+
+REAUTH_TICKETS = {}   # Hash -> (Konto, Zweck, Ablauf): einmaliger Download-Schein nach Passwort und 2FA (Backup, Export)
+REAUTH_TICKET_SECONDS = 120
+
+
+def reauth_error(conn, user, password, code, ip):
+    """Erneute Bestätigung für heikle Admin-Aktionen: Passwort des eigenen Kontos und, wenn eingerichtet, Code der 2FA.
+    Fehlversuche zählen wie beim Login (Sperre nach ACCOUNT_FAIL_MAX). Gibt None oder eine Fehlermeldung zurück."""
+    row = conn.execute("SELECT * FROM users WHERE id=? AND active=1", (user["id"],)).fetchone()
+    if not row or account_locked(conn, row, ""):
+        return f"Zu viele Fehlversuche. Bitte in {ACCOUNT_LOCK_MINUTES} Minuten erneut versuchen."
+    if not check_pw(str(password or "")[:200], row["pw_hash"]):
+        account_failed(conn, row, row["username"], ip)
+        time.sleep(0.6)
+        return "Das Passwort stimmt nicht."
+    if twofa_enabled(conn, row["id"]) and not twofa_check(conn, row["id"], str(code or "")[:20]):
+        account_failed(conn, row, row["username"], ip)
+        time.sleep(0.6)
+        return "Der Code der Zwei-Faktor-Anmeldung stimmt nicht."
+    return None
+
+
+def reauth_ticket_new(uid, purpose):
+    tok = secrets.token_urlsafe(24)
+    with FAILED_LOCK:
+        now = time.time()
+        for k in [k for k, v in REAUTH_TICKETS.items() if v[2] < now]:
+            REAUTH_TICKETS.pop(k, None)
+        REAUTH_TICKETS[token_hash(tok)] = (uid, purpose, now + REAUTH_TICKET_SECONDS)
+    return tok
+
+
+def reauth_ticket_use(tok, uid, purpose):
+    """Schein prüfen und verbrauchen (nur einmal, nur für dieses Konto und diesen Zweck)."""
+    with FAILED_LOCK:
+        t = REAUTH_TICKETS.pop(token_hash(tok or ""), None)
+    return bool(t and t[0] == uid and t[1] == purpose and t[2] >= time.time())
 
 
 def account_failed(conn, u, username, ip):
@@ -3429,6 +3528,21 @@ def set_setting(conn, key, value):
 # ---------------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------------
+SERVER_STARTED = datetime.now().isoformat(timespec="seconds")
+SERVER_ERRORS = collections.deque(maxlen=100)   # letzte Serverfehler für Admin > Fehler (nur im Speicher, ohne Abfrage-Parameter und Inhalte)
+
+
+def record_error(method, path, err, user=None):
+    """Fehler merken und ins Log schreiben. Nur Pfad, Art und Meldung, nie Formularinhalte oder Parameter (können Daten enthalten)."""
+    tb = traceback.extract_tb(err.__traceback__)
+    where = next((f"{Path(f.filename).name}:{f.lineno} {f.name}" for f in reversed(tb) if Path(f.filename).name in ("server.py", "website.py")), "")
+    item = {"time": datetime.now().isoformat(timespec="seconds"), "method": method, "path": (urlparse(path).path or "")[:200],
+            "error": f"{type(err).__name__}: {err}"[:500], "where": where, "user": (user or {}).get("username", "") if isinstance(user, dict) else ""}
+    with FAILED_LOCK:
+        SERVER_ERRORS.appendleft(item)
+    print("Fehler:", item["error"], "bei", method, item["path"], item["where"], flush=True)
+
+
 class PayloadTooLarge(Exception):
     pass
 
@@ -3662,6 +3776,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "Datei zu groß"}, 413)
         except (BrokenPipeError, ConnectionResetError):
             pass
+        except Exception as e:  # noqa  Fehler außerhalb der API (Webseite, Anmeldung): ohne Details an den Browser
+            record_error(method, self.path, e, getattr(self, "user", None))
+            try:
+                self.send_json({"error": "Da ist etwas schiefgelaufen."}, 500)
+            except Exception:  # noqa  Antwort war schon angefangen
+                pass
 
     def route(self, method):
         p = self.parts()
@@ -3922,6 +4042,8 @@ class Handler(BaseHTTPRequestHandler):
                     account_failed(conn, u, username, ip)
                     locked = account_locked(conn, conn.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone() if u else None, username)
                 if ok:
+                    if pw_needs_rehash(u["pw_hash"]):   # alter, schwächerer Hash: mit dem richtigen Passwort neu berechnen
+                        conn.execute("UPDATE users SET pw_hash=? WHERE id=?", (hash_pw(data.get("password") or ""), u["id"]))
                     need = twofa_enabled(conn, u["id"])
                     if not need:
                         account_ok(conn, u["id"])
@@ -4256,6 +4378,9 @@ class Handler(BaseHTTPRequestHandler):
             if name == "restore" and method == "POST":
                 if not admin:
                     return self.deny("Nur für Admins.")
+                err = self.reauth_header(user)
+                if err:
+                    return self.send_json({"error": err}, 403)
                 try:
                     res = restore_backup(self.read_body())
                     with db() as conn:
@@ -4266,6 +4391,17 @@ class Handler(BaseHTTPRequestHandler):
             if name in ("backup", "export", "backups"):
                 if not admin:
                     return self.deny("Nur für Admins.")
+                if name in ("backup", "export") and method == "POST" and p[1:] == ["ticket"]:   # Download erst nach Passwort und 2FA
+                    data = self.read_json()
+                    with db() as conn:
+                        err = reauth_error(conn, user, data.get("password"), data.get("code"), self.client_ip())
+                    if err:
+                        return self.send_json({"error": err}, 403)
+                    return self.send_json({"url": f"/api/{name}?t={reauth_ticket_new(user['id'], name)}"})
+                if name in ("backup", "export") and method == "GET":
+                    t = (parse_qs(urlparse(self.path).query).get("t") or [""])[0]
+                    if not reauth_ticket_use(t, user["id"], name):
+                        return self.send_json({"error": "Bitte den Download im Hub neu starten (Bestätigung mit Passwort)."}, 403)
                 if name == "backups" and method == "GET":
                     files = sorted(BACKUPS.glob("*.db"), reverse=True)
                     return self.send_json([{"name": f.name, "size": f.stat().st_size} for f in files])
@@ -4274,6 +4410,8 @@ class Handler(BaseHTTPRequestHandler):
                         audit(conn, user, "Backup heruntergeladen", "backup")
                     return self.api_backup()
                 if name == "export" and method == "GET":
+                    with db() as conn:
+                        audit(conn, user, "Daten-Export heruntergeladen", "backup")
                     return self.api_export()
 
             if name == "settings":
@@ -4383,14 +4521,30 @@ class Handler(BaseHTTPRequestHandler):
         except PayloadTooLarge:
             raise
         except Exception as e:  # noqa
-            print("Fehler:", repr(e))
-            return self.send_json({"error": str(e)}, 500)
+            record_error(method, self.path, e, user)   # Details nur im Server-Log und unter Admin > Fehler
+            return self.send_json({"error": "Da ist etwas schiefgelaufen. Bitte noch einmal versuchen. Bleibt der Fehler, steht er unter Admin > Fehler."}, 500)
 
     # -- Serverumzug (nur Admins) ------------------------------------------
+    def reauth_header(self, user):
+        """Bestätigung bei Uploads (Backup, Umzugsdatei): Passwort und 2FA-Code als Base64-JSON im Header X-Reauth."""
+        try:
+            d = json.loads(base64.b64decode(self.headers.get("X-Reauth") or "").decode("utf-8") or "{}")
+        except (ValueError, UnicodeDecodeError):
+            d = {}
+        if not isinstance(d, dict):
+            d = {}
+        with db() as conn:
+            return reauth_error(conn, user, d.get("password"), d.get("code"), self.client_ip())
+
     def api_migrate(self, method, p, user):
         sub = p[0] if p else ""
         if method == "POST" and sub == "export":
-            pw = self.read_json().get("password") or ""
+            data = self.read_json()
+            pw = data.get("password") or ""
+            with db() as conn:
+                err = reauth_error(conn, user, data.get("auth_password"), data.get("auth_code"), self.client_ip())
+            if err:
+                return self.send_json({"error": err}, 403)
             if len(pw) < 10:
                 return self.send_json({"error": "Das Passwort für die Umzugsdatei braucht mindestens 10 Zeichen."}, 400)
             with db() as conn:   # vorher protokollieren, damit der Eintrag mit umzieht
@@ -4406,6 +4560,9 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 path.unlink(missing_ok=True)   # nur einmal herunterladbar
         if method == "POST" and sub == "import":
+            err = self.reauth_header(user)
+            if err:
+                return self.send_json({"error": err}, 403)
             try:
                 pw = base64.b64decode(self.headers.get("X-Umzug-Passwort") or "").decode("utf-8")
             except ValueError:
@@ -5204,6 +5361,13 @@ class Handler(BaseHTTPRequestHandler):
                 os.replace(tmp, UPD_DIR / "request")
                 audit(conn, me, "Update angestoßen", "admin", None, UPD_ACTIONS[action], {})
             return self.send_json(updater_state())
+        if what == "errors":   # Admin > Fehler: letzte Serverfehler seit dem Start
+            if method == "DELETE":
+                with FAILED_LOCK:
+                    SERVER_ERRORS.clear()
+                return self.send_json({"ok": True})
+            with FAILED_LOCK:
+                return self.send_json({"errors": list(SERVER_ERRORS), "since": SERVER_STARTED})
         if what == "log" and method == "GET":
             q = parse_qs(urlparse(self.path).query)
             limit = min(1000, max(50, int((q.get("limit") or ["300"])[0] or 300)))
@@ -5744,14 +5908,20 @@ class Handler(BaseHTTPRequestHandler):
         suffix = Path(name).suffix.lower()
         if not re.fullmatch(r"\.[a-z0-9]{1,8}", suffix):
             suffix = ""
-        # Unbekannte Typen (z. B. .pages, .indd) behalten ihre Endung statt .bin
-        ext = (mimetypes.guess_extension(mime) if mime != "application/octet-stream" else None) or suffix or ".bin"
-        if ext == ".jpe":
-            ext = ".jpg"
+        try:
+            blob = base64.b64decode(b64, validate=False)
+        except ValueError:
+            return self.send_json({"error": "Ungültige Datei"}, 400)
+        kind = upload_sniff(blob, suffix)
+        if not kind:
+            return self.send_json({"error": f"Dieser Dateityp ist nicht erlaubt. Erlaubt sind {UPLOAD_HINT}."}, 400)
+        ext, art = kind
+        if len(blob) > UPLOAD_MAX_MB[art] * 1024 * 1024:
+            return self.send_json({"error": f"Die Datei ist zu groß (höchstens {UPLOAD_MAX_MB[art]} MB für diese Art)."}, 400)
         safe = re.sub(r"[^A-Za-z0-9_-]+", "-", Path(name).stem)[:40].strip("-") or "datei"
         # Zufallsteil lang genug, dass niemand fremde Dateinamen (Belege, Verträge) erraten kann; /media braucht ohnehin eine Anmeldung
         fname = f"{datetime.now():%Y%m%d-%H%M%S}-{safe}-{uuid.uuid4().hex[:20]}{ext}"
-        (MEDIA / fname).write_bytes(base64.b64decode(b64))
+        (MEDIA / fname).write_bytes(blob)
         path = f"/media/{fname}"
         if data.get("library", True) and library:
             with db() as conn:
@@ -5796,7 +5966,14 @@ class Handler(BaseHTTPRequestHandler):
             for t in TABLES:
                 out[t] = [row_dict(r) for r in conn.execute(f'SELECT * FROM "{t}"')]
             out["settings"] = {r["key"]: r["value"] for r in conn.execute("SELECT * FROM settings")}
-        return self.send_json(out)
+        body = json.dumps(out, ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Disposition", f'attachment; filename="RSCFryaFresenaHub-Export-{datetime.now():%Y-%m-%d}.json"')
+        self.end_headers()
+        self.wfile.write(body)
 
     def api_dashboard(self, perms):
         """Übersicht: nur was die Person mit ihren Rechten sehen darf."""

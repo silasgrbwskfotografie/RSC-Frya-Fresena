@@ -43,7 +43,7 @@ async function load(table, force = false) {
 function invalidate(...tables) { tables.forEach(t => delete App.cache[t]); }
 async function loadAll(...tables) { return Promise.all(tables.map(t => load(t))); }
 
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 async function checkVersion() {
   try {
     const info = await api('');
@@ -395,6 +395,28 @@ function closeModal(force) {
   if (force !== true && App.beforeModalClose && App.beforeModalClose() === false) return;   // Fenster will vorher fragen
   App.beforeModalClose = null; $('#modal').classList.add('hidden'); $('#modalBox').innerHTML = '';
 }
+/* Heikle Admin-Aktionen (Backup, Export, Einspielen, Umzug): eigenes Passwort und, wenn eingerichtet, Code der 2FA.
+   Ergebnis { password, code } oder null (abgebrochen). Der Server prüft beides. */
+function adminReauth(what) {
+  return new Promise(res => {
+    openModal(`<h2>Bitte bestätigen</h2><p class="muted small">${esc(what)} geht nur mit deinem Passwort${App.me?.twofa ? ' und dem Code aus der Authenticator-App' : ''}.</p>
+      <div class="form"><div class="field full"><label>Dein Passwort<input class="input" id="ra_pw" type="password" autocomplete="current-password"></label></div>
+        ${App.me?.twofa ? '<div class="field full"><label>Code (6 Ziffern) oder Wiederherstellungscode<input class="input" id="ra_code" inputmode="numeric" autocomplete="one-time-code" maxlength="20"></label></div>' : ''}</div>
+      <div class="modal-foot"><div></div><div class="btn-row"><button class="btn" id="ra_no">Abbrechen</button><button class="btn primary" id="ra_go">Bestätigen</button></div></div>`);
+    App.beforeModalClose = () => { res(null); return true; };   // Schließen über Hintergrund oder Escape gilt als Abbruch
+    $('#ra_pw').focus();
+    $$('#ra_pw, #ra_code').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') $('#ra_go').click(); });
+    $('#ra_no').onclick = () => closeModal();
+    $('#ra_go').onclick = () => { const v = { password: $('#ra_pw').value, code: ($('#ra_code') || {}).value || '' }; App.beforeModalClose = null; closeModal(true); res(v.password ? v : null); };
+  });
+}
+const reauthHeader = a => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(a))));
+async function adminDownload(kind) {   // kind: backup oder export; Download über einen einmaligen Schein (2 Minuten)
+  const a = await adminReauth(kind === 'backup' ? 'Das Backup herunterladen' : 'Den Daten-Export herunterladen'); if (!a) return;
+  try { const r = await api(kind + '/ticket', 'POST', a); location.href = r.url; } catch (e) { alert(e.message); }
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dl]'); if (b) { e.preventDefault(); adminDownload(b.dataset.dl); } });
+
 $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 

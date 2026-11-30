@@ -74,7 +74,8 @@ mkdir -p data
 chown -R 1000:1000 data
 
 # 4. Starten
-docker compose up -d --build
+docker compose build --pull
+docker compose up -d
 echo
 DOM=$(grep '^DOMAIN=' .env | cut -d= -f2)
 if grep -q '^COMPOSE_FILE=docker-compose.proxy.yml' .env; then

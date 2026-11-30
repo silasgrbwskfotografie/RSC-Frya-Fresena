@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.2
+
+- Sicherheit: Backup herunterladen, Daten-Export, Backup einspielen und Serverumzug (Export und Import) nur nach erneuter Eingabe des eigenen Passworts
+  und, wenn eingerichtet, des Codes der Zwei-Faktor-Anmeldung. Downloads laufen über einen einmaligen Schein, der 2 Minuten gilt. Fehlversuche zählen wie beim Login.
+- Passwörter mit stärkerem scrypt (2^15). Ältere Hashes werden beim nächsten Login automatisch erneuert.
+- Uploads werden am echten Inhalt erkannt (nicht an Endung oder Angabe des Browsers), mit Grenze je Art. HTML, SVG, Skripte und Programme werden abgelehnt.
+- Serverfehler zeigen dem Browser keine Details mehr. Neu unter Admin > Fehler: die letzten 100 Fehler seit dem Start, mit Stelle im Code, leerbar.
+- Updates bauen das Image mit frischem Basis-Image (`docker compose build --pull`).
+
 ## 1.1
 
 - Hub „schlicht und sachlich“ (nach dem Vorbild des Vereins-Hubs 5.19): ruhige Flächen, hell gebrochenes Weiß, dunkel Graphit statt Schwarz,

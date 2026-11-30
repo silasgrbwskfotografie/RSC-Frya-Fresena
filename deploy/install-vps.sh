@@ -126,7 +126,7 @@ if [ -f "$APP_DIR/.env" ]; then
   ENV_DOMAIN=$(grep '^DOMAIN=' "$APP_DIR/.env" | cut -d= -f2)
   [ "$ENV_DOMAIN" = "$DOMAIN" ] || die "In $APP_DIR/.env steht DOMAIN=$ENV_DOMAIN, gewählt ist $DOMAIN. Bitte angleichen."
   ok ".env vorhanden, wird nicht verändert"
-  (cd "$APP_DIR" && docker compose up -d --build)
+  (cd "$APP_DIR" && docker compose build --pull && docker compose up -d)
 else
   SETUP_DOMAIN="$DOMAIN" bash "$APP_DIR/setup.sh" --proxy
 fi

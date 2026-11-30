@@ -50,7 +50,8 @@ fi
 if grep -qE '^REDIRECT_DOMAINS=' .env; then
   sed -i -E '/^REDIRECT_DOMAINS=[[:space:]]*$/d; /^REDIRECT_DOMAINS=/ s/[[:space:]]*,[[:space:]]*/ /g' .env
 fi
-docker compose up -d --build
+docker compose build --pull
+docker compose up -d
 docker image prune -f >/dev/null 2>&1 || true
 # Geänderte Caddy-Konfiguration übernehmen (nur wenn Caddy hier mitläuft; hinter dem zentralen Proxy gibt es diesen Dienst nicht)
 if [ "$OLD" != "$NEW" ] && git diff --name-only "$OLD" "$NEW" | grep -qx Caddyfile && docker compose config --services 2>/dev/null | grep -qx caddy; then

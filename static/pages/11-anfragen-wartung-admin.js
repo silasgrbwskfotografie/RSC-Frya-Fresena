@@ -115,15 +115,29 @@ App.pages.wartung = async (view) => {
 };
 
 /* Admin: Zustand des Servers, Update-Anleitung, Befehle und Notfall (nur Admins, Daten aus /api/admin/info) */
-const ADMIN_TABS = [['', 'Übersicht'], ['updates', 'Updates'], ['planung', 'Planung']];
+const ADMIN_TABS = [['', 'Übersicht'], ['updates', 'Updates'], ['fehler', 'Fehler'], ['planung', 'Planung']];
 function adminHead(tab, sub, extra = '') {
   return `<div class="page-head"><h1>Admin<small>${sub}</small></h1><div class="btn-row">${extra}</div></div>
     <div class="toolbar">${ADMIN_TABS.map(([k, l]) => `<a class="btn sm ${k === tab ? 'dark' : ''}" href="#/admin${k ? '/' + k : ''}">${l}</a>`).join('')}</div>`;
 }
 
+/* Admin > Fehler: letzte Serverfehler (nur im Speicher, seit dem letzten Start), damit niemand im Docker-Log suchen muss */
+async function adminErrors(view) {
+  const d = await api('admin/errors');
+  view.innerHTML = `${adminHead('fehler', 'Letzte Serverfehler', d.errors.length ? '<button class="btn keep" id="er_clear">Liste leeren</button>' : '')}
+    <p class="muted small">Die letzten 100 Fehler seit dem Start des Servers am ${fmtStamp(d.since)}. Nach einem Neustart oder Update ist die Liste leer.
+      Formularinhalte und Adress-Parameter werden bewusst nicht gespeichert.</p>
+    <div class="table-wrap"><table><thead><tr><th>Zeit</th><th>Anfrage</th><th>Fehler</th><th>Stelle</th><th>Konto</th></tr></thead><tbody>
+    ${d.errors.map(x => `<tr><td style="white-space:nowrap">${fmtStamp(x.time)}</td><td><code>${esc(x.method)} ${esc(x.path)}</code></td>
+      <td>${esc(x.error)}</td><td class="small muted">${esc(x.where)}</td><td>${esc(x.user)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Keine Fehler seit dem Start.</td></tr>'}
+    </tbody></table></div>`;
+  if ($('#er_clear')) $('#er_clear').onclick = async () => { await api('admin/errors', 'DELETE'); toast('Liste geleert'); adminErrors(view); };
+}
+
 App.pages.admin = async (view, args = []) => {
   if (args[0] === 'planung') return adminPlanning(view);
   if (args[0] === 'updates') return adminUpdates(view);
+  if (args[0] === 'fehler') return adminErrors(view);
   const d = await api('admin/info' + (args[0] === 'neu' ? '?neu=1' : ''));
   const host = (d.site_url || location.origin).replace(/^https?:\/\//, '');
   const gb = n => (n / 2 ** 30).toFixed(1).replace('.', ',') + ' GB';
@@ -198,7 +212,7 @@ App.pages.admin = async (view, args = []) => {
       <div class="card"><h2>Sicherungen</h2>
         <p class="muted small">Jede Nacht automatisch, die letzten ${d.backup_keep} Tage bleiben (insgesamt ${d.backup_count} Dateien). Zusätzlich vor jedem Update. Sie liegen auf demselben Server, darum regelmäßig eine Kopie auf den PC holen.</p>
         <div class="list">${d.backups.map(b => `<div class="list-item"><div class="grow"><b>${esc(b.name)}</b><div class="muted small">${fmtStamp(b.time)}</div></div><span class="muted small">${fmtSize(b.size)}</span></div>`).join('') || '<div class="muted">Noch keine Sicherung.</div>'}</div>
-        <div class="btn-row" style="margin-top:10px"><a class="btn dark keep" href="/api/backup">Backup herunterladen (ZIP)</a><a class="btn keep" href="#/settings">Serverumzug</a></div>
+        <div class="btn-row" style="margin-top:10px"><button class="btn dark keep" data-dl="backup">Backup herunterladen (ZIP)</button><a class="btn keep" href="#/settings">Serverumzug</a></div>
         ${cmd(`scp -i $env:USERPROFILE\\.ssh\\${d.ssh_key} -r ${d.ssh_user}@${host}:${dir}/data/backups .\\RSC-Hub-Sicherung`, 'alle Datenbank-Sicherungen auf den PC (PowerShell)')}
       </div>
       <div class="card"><h2>Notfall</h2>

@@ -85,6 +85,11 @@ Betreiber: Silas (Admin). Sprache der Oberfläche, Texte und Antworten: **Deutsc
 - Link- und Dateifelder: `has_bad_link` lehnt gefährliche Schemata ab. Eingespielte Datenbanken über `db_check_import`.
 - Content-Security-Policy in `end_headers`: Webseite nur eigene Quellen, keine Inline-Skripte (JSON-LD ist erlaubt).
 - Bankdaten (IBAN) stehen bewusst nicht im Hub, nur die SEPA-Mandatsreferenz.
+- Heikle Admin-Aktionen nur nach erneuter Bestätigung (`reauth_error`: Passwort und 2FA): Backup und Export über einmaligen Schein (`POST /api/<backup|export>/ticket`,
+  dann `GET ?t=`, 2 Minuten, `reauth_ticket_use`), Einspielen und Umzug-Import mit Header `X-Reauth` (Base64-JSON), Umzug-Export mit `auth_password`/`auth_code`.
+  Im Hub `adminReauth()`, Download-Knöpfe mit `data-dl="backup|export"`.
+- Passwort-Hash `scrypt32768$salt$hash` (`SCRYPT_N`), alte `scrypt$` (2^14) werden beim Login erneuert (`pw_needs_rehash`).
+- Uploads nur über `upload_sniff` (Inhalt statt Endung, `UPLOAD_MAX_MB`). Fehler an den Browser nur allgemein, Details über `record_error` unter Admin > Fehler.
 
 ## Konventionen
 
