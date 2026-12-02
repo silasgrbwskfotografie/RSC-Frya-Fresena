@@ -43,7 +43,7 @@ async function load(table, force = false) {
 function invalidate(...tables) { tables.forEach(t => delete App.cache[t]); }
 async function loadAll(...tables) { return Promise.all(tables.map(t => load(t))); }
 
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6';
 async function checkVersion() {
   try {
     const info = await api('');
@@ -61,7 +61,7 @@ const PAGE_AREA = {
   members: 'mitglieder', fees: 'mitglieder|finanzen', duties: 'mitglieder|stall|veranstaltungen', contacts: 'mitglieder|verein|unterricht|stall',
   horses: 'stall', boxes: 'stall', boarding: 'stall|finanzen',
   lessons: 'unterricht', trial: 'unterricht|mitglieder', arena: 'unterricht|stall|veranstaltungen', events: 'veranstaltungen',
-  finance: 'finanzen',
+  finance: 'finanzen', documents: 'verein|mitglieder|finanzen|unterricht|stall|veranstaltungen|medien',
   accounts: 'admin', groups: 'admin', emails: 'admin', notes: 'admin', settings: 'admin', log: 'admin', admin: 'admin', wartung: 'wartung', postfach: 'postfach|ownmail',
 };
 function can(area, lvl = 1) {
@@ -215,7 +215,7 @@ const TAB_ICONS = {
   auto: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
 };
 // Symbole für Seiten aus dem Menü, die man sich in die eigene Tab-Leiste legen kann (sonst ein Punkt)
-const PAGE_ICONS = { dashboard: 'home', postfach: 'mail', newsletter: 'send', media: 'img', members: 'team', fees: 'card', duties: 'check', finance: 'euro', profile: 'user',
+const PAGE_ICONS = { dashboard: 'home', documents: 'book', postfach: 'mail', newsletter: 'send', media: 'img', members: 'team', fees: 'card', duties: 'check', finance: 'euro', profile: 'user',
   horses: 'horse', boxes: 'box', boarding: 'book', lessons: 'star', trial: 'check', arena: 'arena', events: 'trophy',
   website: 'web', news: 'news', notes: 'note', settings: 'gear', admin: 'tool', contacts: 'inbox', accounts: 'user', groups: 'key', emails: 'mail', wartung: 'tool', log: 'list' };
 const navText = a => [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();   // Name ohne Symbol und Zahl
@@ -236,7 +236,7 @@ function themeSet(t) {
   renderSideFoot(); renderTopnav();
 }
 // Kurze Namen für die schmale Leiste
-const TAB_LABELS = { dashboard: 'Start', postfach: 'Mail', media: 'Medien', members: 'Mitglieder', finance: 'Finanzen', fees: 'Beiträge', duties: 'Dienste',
+const TAB_LABELS = { dashboard: 'Start', documents: 'Dokumente', postfach: 'Mail', media: 'Medien', members: 'Mitglieder', finance: 'Finanzen', fees: 'Beiträge', duties: 'Dienste',
   horses: 'Pferde', boxes: 'Boxen', boarding: 'Einsteller', lessons: 'Stunden', trial: 'Probe', arena: 'Halle', events: 'Termine', profile: 'Profil', website: 'Webseite', contacts: 'Anfragen' };
 /* Alle Seiten, die die Person im Menü sieht (für die eigene Tab-Leiste) */
 function tabChoices() {
@@ -469,7 +469,7 @@ function fieldHtml(f, val) {
     case 'file':
       input = `<div class="img-field"><a id="${id}_link" class="btn sm" target="_blank" rel="noopener" ${v ? `href="${esc(v)}"` : 'style="display:none"'}>Ansehen</a>
         <input type="hidden" id="${id}" name="${f.key}" value="${esc(v)}">
-        <input type="file" id="${id}_file" accept="image/*,application/pdf" hidden>
+        <input type="file" id="${id}_file" accept="${esc(f.accept || 'image/*,application/pdf')}" hidden>
         <div class="btn-row"><button type="button" class="btn sm" data-filepick="${f.key}">Datei wählen</button>
         <button type="button" class="btn sm ghost" data-fileclear="${f.key}">Entfernen</button></div></div>`; break;
     case 'files':

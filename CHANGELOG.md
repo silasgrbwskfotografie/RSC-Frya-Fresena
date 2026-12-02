@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.6
+
+- Dokumente: neue Hub-Seite „Dokumente“ (für alle im Hub lesbar, pflegen mit Schreibrecht Verein oder Medien). Jedes Dokument hat Titel, Kategorie,
+  Beschreibung, Reihenfolge und eine Datei (PDF, Word, Excel, OpenOffice) und ist entweder öffentlich oder nur intern.
+- Webseite: neue Seite /downloads mit allen öffentlichen Dokumenten nach Kategorien (auch im Menü, im Hub ausblendbar), dazu die Kategorie
+  „Mitgliedschaft“ auf der Seite Mitgliedschaft. Links nur signiert, Office-Dateien immer als Download. Weiterleitungen von /dokumente, /formulare, /antrag.
+
 ## 1.5.1
 
 - Aufgeräumt: Rechtstexte (`rechtstexte.py`) und Kryptografie für Web Push und TOTP (`krypto.py`) liegen in eigenen Dateien.

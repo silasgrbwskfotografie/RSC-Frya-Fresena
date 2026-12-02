@@ -23,7 +23,8 @@ NAV = [("", "Start"), ("verein", "Verein"), ("reitunterricht", "Reitunterricht")
        ("termine", "Termine"), ("news", "News"), ("mitgliedschaft", "Mitgliedschaft"), ("kontakt", "Kontakt")]
 # Andere übliche Adressen leiten dauerhaft auf die Seiten weiter
 REDIRECTS = {"unterricht": "/reitunterricht", "schulpferde": "/pferde", "vorstand": "/verein", "veranstaltungen": "/termine",
-             "turniere": "/termine", "lehrgaenge": "/termine", "beitraege": "/mitgliedschaft", "mitglied-werden": "/mitgliedschaft"}
+             "turniere": "/termine", "lehrgaenge": "/termine", "beitraege": "/mitgliedschaft", "mitglied-werden": "/mitgliedschaft",
+             "dokumente": "/downloads", "download": "/downloads", "formulare": "/downloads", "antrag": "/downloads"}
 # Anliegen im Kontaktformular: Wert (wie CONTACT_TOPICS in server.py), Kurzname für ?anliegen=, Beschriftung, Hinweis
 CONTACT_TOPICS = [("Probestunde", "probestunde", "Probestunde", "Reiten ausprobieren, für Kinder und Erwachsene"),
                   ("Mitgliedschaft", "mitgliedschaft", "Mitgliedschaft", "Mitglied werden, Beiträge, Warteliste"),
@@ -554,7 +555,33 @@ def page_arena(info, arena):
     return layout("hallenplan", "Hallenplan", "Hallen- und Platzbelegung des RSC Frya Fresena.", body, info)
 
 
-def page_membership(info, fees, form_url):
+DOC_LABELS = {"pdf": "PDF", "docx": "Word", "odt": "OpenOffice", "xlsx": "Excel", "ods": "OpenOffice"}
+
+
+def doc_list(docs):
+    """Liste von Dokumenten (aus public_documents) mit Dateiart und Größe. Office-Dateien lädt der Browser herunter."""
+    items = ""
+    for d in docs:
+        kb = d["size"] / 1024
+        size = f"{kb / 1024:.1f} MB".replace(".", ",") if kb >= 1024 else f"{max(1, round(kb))} KB"
+        desc = f'<span class="doc-desc">{e(d["description"])}</span>' if d["description"] else ""
+        items += (f'<li><a class="doc" href="{e(d["url"])}"{" target=_blank rel=noopener" if d["ext"] == "pdf" else " download"}>'
+                  f'<span class="doc-title">{e(d["title"])}</span>{desc}<span class="doc-meta">{e(DOC_LABELS.get(d["ext"], d["ext"].upper()))}, {size}</span></a></li>')
+    return f'<ul class="docs">{items}</ul>' if items else ""
+
+
+def page_downloads(info, docs):
+    groups = ""
+    for cat in dict.fromkeys(d["category"] for d in docs):
+        groups += f'<section class="wrap narrow">{section_head("Downloads", cat)}{doc_list([d for d in docs if d["category"] == cat])}</section>'
+    if not groups:
+        groups = f'<section class="wrap narrow"><p>{placeholder("Dokumente (im Hub unter Dokumente, Haken „Auf der Webseite“)")}</p></section>'
+    body = f"""<section class="wrap narrow legal"><h1>Downloads</h1><p>Anträge, Formulare und Ordnungen des Vereins zum Herunterladen.
+  Fragen dazu beantworten wir gern über das <a href="/kontakt#formular">Kontaktformular</a>.</p></section>{groups}"""
+    return layout("downloads", "Downloads", seo_desc(info, "downloads", "Downloads des RSC Frya Fresena: Beitrittsantrag, Formulare und Ordnungen."), body, info)
+
+
+def page_membership(info, fees, form_url, docs=()):
     table = (f'<table class="prices fees"><thead><tr><th>Beitragsart</th><th>Beitrag</th><th>Aufnahmegebühr</th></tr></thead><tbody>{fee_rows(fees)}</tbody></table>'
              if fees else f"<p>{placeholder('Beitragsarten (im Hub unter Mitglieder > Beitragsarten, Haken „auf der Webseite“)')}</p>")
     form = (f'<a class="btn dark" href="{e(form_url)}" target="_blank" rel="noopener">Beitrittsantrag (PDF)</a>' if form_url
@@ -564,6 +591,7 @@ def page_membership(info, fees, form_url):
 <section class="wrap narrow">{section_head("Beiträge", "Beitragsarten")}{table}</section>
 <section class="band light"><div class="wrap narrow">{section_head("So geht es", "Beitritt")}
   <p>Hier findest du den Beitrittsantrag. Fragen zur Mitgliedschaft beantworten wir gern vorher.</p>
+  {doc_list([d for d in docs if d["category"] == "Mitgliedschaft"])}
   <div class="btns">{form}<a class="btn line" href="/kontakt?anliegen=mitgliedschaft#formular">Frage zur Mitgliedschaft</a></div></div></section>"""
     return layout("mitgliedschaft", "Mitgliedschaft", seo_desc(info, "mitgliedschaft", "Mitglied werden beim RSC Frya Fresena: Beitragsarten und Beitrittsantrag."), body, info)
 
@@ -814,7 +842,7 @@ def page_404(info):
     return layout("", "Nicht gefunden", "", body, info, noindex=True)
 
 
-PAGES = ("", "verein", "reitunterricht", "pferde", "anlage", "termine", "hallenplan", "news", "mitgliedschaft", "kontakt", "impressum", "datenschutz")
+PAGES = ("", "verein", "reitunterricht", "pferde", "anlage", "termine", "hallenplan", "news", "mitgliedschaft", "downloads", "kontakt", "impressum", "datenschutz")
 
 
 # ---------------------------------------------------------------------------
@@ -997,7 +1025,9 @@ def render_page(slug, data, sent, site):
     if slug == "hallenplan":
         return page_arena(info, data.get("arena") or [])
     if slug == "mitgliedschaft":
-        return page_membership(info, data.get("fees") or [], data.get("membership_form") or "")
+        return page_membership(info, data.get("fees") or [], data.get("membership_form") or "", data.get("documents") or [])
+    if slug == "downloads":
+        return page_downloads(info, data.get("documents") or [])
     if slug == "news":
         return page_news(info, data.get("articles") or [])
     if slug == "news-artikel" and data.get("article"):
@@ -1060,7 +1090,7 @@ def event_ld(ev, info, base):
 # Einträge der sitemap.xml mit Standard-Priorität; im Hub unter Webseite > Sitemap an/aus und Priorität (Einstellung web_sitemap)
 SITEMAP_PAGES = [("", "Startseite", "1.0"), ("verein", "Verein", "0.7"), ("reitunterricht", "Reitunterricht", "0.9"), ("pferde", "Schulpferde", "0.7"),
                  ("anlage", "Anlage", "0.6"), ("termine", "Termine", "0.8"), ("news", "News (Übersicht)", "0.7"),
-                 ("news/*", "News-Artikel (die 3 neuesten)", "0.6"), ("mitgliedschaft", "Mitgliedschaft", "0.8"), ("kontakt", "Kontakt", "0.6"),
+                 ("news/*", "News-Artikel (die 3 neuesten)", "0.6"), ("mitgliedschaft", "Mitgliedschaft", "0.8"), ("downloads", "Downloads", "0.5"), ("kontakt", "Kontakt", "0.6"),
                  ("impressum", "Impressum", "0.2"), ("datenschutz", "Datenschutz", "0.2")]
 SITEMAP_PRIOS = tuple(f"{i / 10:.1f}" for i in range(11))
 

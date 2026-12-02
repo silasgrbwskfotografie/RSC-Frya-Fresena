@@ -51,7 +51,7 @@ import urllib.error
 
 import website   # öffentliche Webseite (website.py, gleiche Ordnerebene)
 
-VERSION = "1.5.1"
+VERSION = "1.6"
 APP_NAME = "RSC Frya Fresena Hub"
 ENV = os.environ.get
 HOST = ENV("TMH_HOST", "127.0.0.1")
@@ -185,6 +185,14 @@ TABLES = {
         "created": "TEXT",
         "notes": "TEXT",
         "parent_name": "TEXT",                     # Name der Eltern (bei Kindern und Jugendlichen)
+    },
+    "documents": {                              # Dokumente: öffentlich (Webseite /downloads) oder intern (nur im Hub)
+        "title": "TEXT",
+        "category": "TEXT",                        # Kategorie (Auswahl im Hub, DOC_CATEGORIES in 01-grundlagen.js)
+        "description": "TEXT",
+        "file": "TEXT",                            # /media/<datei> (PDF oder Office)
+        "public": "INTEGER DEFAULT 0",             # 1 = auf der Webseite zum Herunterladen, 0 = nur im Hub
+        "sort": "INTEGER DEFAULT 0",               # Reihenfolge innerhalb der Kategorie (kleiner zuerst)
     },
     "trial_signups": {                          # Probereiten mit Termin über das Kontaktformular (Bereich Unterricht)
         "offer": "TEXT",                           # Angebot aus trial_config (z. B. Probestunde Reiten)
@@ -483,6 +491,7 @@ TABLE_AREA = {
     "events": "veranstaltungen", "event_entries": "veranstaltungen", "event_helpers": "veranstaltungen",
     "transactions": "finanzen",
     "media": "medien", "articles": "medien", "nl_groups": "medien",
+    "documents": "verein",
     "mail_lists": "postfach",
     "hub_plans": "admin", "admin_notes": "admin",   # kein Bereich: nur Admins (siehe ADMIN_TABLES)
 }
@@ -493,11 +502,12 @@ TABLE_AREAS_ANY = {
     "boarding_contracts": ("stall", "finanzen"),
     "duties": ("mitglieder", "stall", "veranstaltungen"),
     "contact_requests": ("mitglieder", "verein", "unterricht", "stall"),
+    "documents": ("verein", "medien"),   # Dokumente pflegen: Verein oder Medien
     "arena_bookings": ("unterricht", "stall", "veranstaltungen"),
     "trial_signups": ("unterricht", "mitglieder"),
 }
 # Nachschlage-Tabellen: lesbar für alle, die irgendeinen Bereich sehen (Auswahllisten: Pferd, Mitglied, Veranstaltung)
-SHARED_READ = {"members", "horses", "boxes", "events", "lesson_groups", "fee_types", "media", "arena_bookings"}
+SHARED_READ = {"members", "horses", "boxes", "events", "lesson_groups", "fee_types", "media", "arena_bookings", "documents"}   # documents: interne Dokumente für alle im Hub
 # Felder, die nur mit Finanz-Leserecht sichtbar sind
 FINANCE_FIELDS = {"boxes": ("rent",)}
 # Felder, die nur mit Leserecht im eigenen Bereich sichtbar sind (nicht über SHARED_READ): Kontaktdaten der Mitglieder
@@ -1283,7 +1293,7 @@ def share_key():
 # Nie: Finanzen, Mitglieder, Kontakte, Konten, Notizen, interne Dateien.
 # ---------------------------------------------------------------------------
 PUBLIC_SETTINGS = ("club_name", "club_short", "instagram", *(k for k in DEFAULT_SETTINGS if k.startswith("site_")))
-PUBLIC_FILE_EXT = IMAGE_EXT | {".pdf"}
+PUBLIC_FILE_EXT = IMAGE_EXT | {".pdf", ".docx", ".odt", ".xlsx", ".ods"}   # Office nur als Download (nicht in MEDIA_INLINE)
 
 
 def public_image(path, key):
@@ -1546,6 +1556,22 @@ def public_horses():
              "text": (h["public_text"] or "")[:1500], "photo": public_image(h["photo"], key)} for h in rows if (h["name"] or "").strip()]
 
 
+def public_documents():
+    """Öffentliche Dokumente (Webseite /downloads und Mitgliedschaft): Titel, Kategorie, Beschreibung, signierter Link, Dateiart und Größe."""
+    key = share_key()
+    with db() as conn:
+        rows = conn.execute("SELECT * FROM documents WHERE public=1 ORDER BY category, sort, title").fetchall()
+    out = []
+    for r in rows:
+        url = public_file(r["file"], key)
+        if not url or not r["title"]:
+            continue
+        name = Path(r["file"]).name
+        out.append({"title": r["title"][:150], "category": (r["category"] or "Sonstiges")[:60], "description": (r["description"] or "")[:500],
+                    "url": url, "ext": Path(name).suffix.lower().lstrip("."), "size": (MEDIA / name).stat().st_size})
+    return out
+
+
 def public_fees():
     """Beitragsarten mit Freigabe (Webseite > Mitgliedschaft)."""
     with db() as conn:
@@ -1746,7 +1772,7 @@ def web_layout(conn):
 
 # ---------------------------------------------------------------- Menü der Webseite (Hub > Webseite > Menü)
 NAV_BUILTIN = [("", "Start"), ("verein", "Verein"), ("reitunterricht", "Reitunterricht"), ("pferde", "Schulpferde"), ("anlage", "Anlage"),
-               ("termine", "Termine"), ("hallenplan", "Hallenplan"), ("news", "News"), ("mitgliedschaft", "Mitgliedschaft"), ("kontakt", "Kontakt")]
+               ("termine", "Termine"), ("hallenplan", "Hallenplan"), ("news", "News"), ("mitgliedschaft", "Mitgliedschaft"), ("downloads", "Downloads"), ("kontakt", "Kontakt")]
 NAV_HIDDEN_DEFAULT = set()   # ohne Einstellung nicht im Menü (Hallenplan erscheint ohnehin nur mit site_arena_public = 1, siehe public_nav)
 NAV_BUTTON_DEFAULT = {"kontakt"}
 SOCIAL_HOSTS = {"site_social_instagram": ("instagram.com",), "site_social_facebook": ("facebook.com", "fb.com"), "site_social_tiktok": ("tiktok.com",)}
@@ -3897,6 +3923,7 @@ class Handler(BaseHTTPRequestHandler):
                 "events": public_events() if slug in ("", "termine") else [],
                 "arena": public_arena() if slug == "hallenplan" else [],
                 "trial": public_trial() if slug == "kontakt" else {},
+                "documents": public_documents() if slug in ("downloads", "mitgliedschaft") else [],
                 "membership_form": public_file(info.get("site_membership_form"), share_key()) if slug == "mitgliedschaft" else ""}
         if slug == "links":
             with db() as conn:

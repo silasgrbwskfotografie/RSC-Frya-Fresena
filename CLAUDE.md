@@ -31,7 +31,7 @@ Betreiber: Silas (Admin). Sprache der Oberfläche, Texte und Antworten: **Deutsc
     nur der jüngste Eintrag je Pferd und Art), Nennungsschluss und Termin (7 und 1 Tag), Ende Einstellervertrag (30 Tage). Arten in `NOTIFY_KINDS`.
 - **Öffentliche Webseite unter `/`**, Hub unter **`/hub`**. `website.py` baut die Seiten serverseitig, ohne Datenbankzugriff, nur aus
   `public_info`, `public_horses`, `public_fees`, `public_events`, `public_arena`, `public_articles` (Feld für Feld gebaut, nie Zeilen durchreichen).
-  Seiten (`website.PAGES`): Start, Verein, Reitunterricht (Voltigieren schaltbar `site_volti_on`), Schulpferde, Anlage, Termine, Hallenplan (nur mit `site_arena_public` = 1),
+  Seiten (`website.PAGES`): Start, Verein, Downloads, Reitunterricht (Voltigieren schaltbar `site_volti_on`), Schulpferde, Anlage, Termine, Hallenplan (nur mit `site_arena_public` = 1),
   News, Mitgliedschaft, Kontakt, Impressum, Datenschutz; dazu `/newsletter`, `/links` (noindex), Wartungsseite. Andere übliche Adressen per 301 (`website.REDIRECTS`).
   `web/assets/`: `site.css` (als `<style>` im Kopf über `site_css()`), `site.js` (nur Einblenden und Menü), `logo.webp`. Nur Systemschriften.
   Bilder der Seiten im Hub (Webseite > Bilder, `website.IMAGE_SLOTS`, WebP aus dem Browser, `data/site`); ohne Bild Fläche in Vereinsfarbe mit Platzhalter (`page_hero`).
@@ -39,6 +39,8 @@ Betreiber: Silas (Admin). Sprache der Oberfläche, Texte und Antworten: **Deutsc
   Texte: Einstellungen `site_*` (`DEFAULT_SETTINGS`, leer = Platzhalter), Listen als Zeilen „links | rechts“ (`pairs()`: Vorstand, Angebote, Preise).
   Neue Standardtexte für bestehende Server: `SITE_TEXTS_VERSION` erhöhen (füllt nur leere Felder).
   Kontaktformular `POST /kontakt` -> `contact_requests` (Anliegen `CONTACT_TOPICS` in server.py, website.py und `01-grundlagen.js` gleich halten, Vorauswahl `?anliegen=probestunde|mitgliedschaft|einstellplatz|frage`).
+  Dokumente: Tabelle `documents` (Bereich verein|medien schreiben, `SHARED_READ`), Hub-Seite `34-dokumente.js`, öffentliche über `public_documents`
+  auf `/downloads` (`page_downloads`) und Kategorie Mitgliedschaft auf `/mitgliedschaft`. Öffentlich erlaubte Dateiarten `PUBLIC_FILE_EXT` (Office nur als Download).
   Probereiten: Anliegen Probestunde mit Termin (`trial_pick` in website.py, `trial_book`) -> `trial_signups` (Bereich unterricht|mitglieder), Angebote und Zeiten
   in der Einstellung `trial_config` (`trial_config`, `trial_slots`, `TRIAL_WEEKS`, Hub-Seite `33-probereiten.js`, API `/api/trial`), Löschung 12 Monate nach dem Termin.
   Newsletter mit Double-Opt-In wie gehabt (`public_newsletter`, `nl_*`).

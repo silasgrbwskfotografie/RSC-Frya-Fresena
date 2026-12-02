@@ -171,6 +171,21 @@ pick = next(v for v, short, _, _ in website.CONTACT_TOPICS if short == "probestu
 check(f'value="{website.e(pick)}" checked' in website.render("kontakt", {**data, "preselect": "probestunde"}), "Kontaktformular Vorauswahl")
 check(website.CONTACT_TOPICS and [t[0] for t in website.CONTACT_TOPICS] == list(server.CONTACT_TOPICS), "Anliegen in server.py und website.py gleich")
 
+# Dokumente: nur öffentliche mit vorhandener Datei auf der Webseite, signierte Links, Office als Download
+server.MEDIA.mkdir(parents=True, exist_ok=True)
+(server.MEDIA / "antrag.pdf").write_bytes(b"%PDF-1.4 test")
+(server.MEDIA / "formular.docx").write_bytes(b"PK test")
+with server.db() as conn:
+    for t, c, f, pub in (("Beitrittsantrag", "Mitgliedschaft", "/media/antrag.pdf", 1), ("Formular", "Sonstiges", "/media/formular.docx", 1),
+                         ("Protokoll", "Sonstiges", "/media/antrag.pdf", 0), ("Ohne Datei", "Sonstiges", "/media/fehlt.pdf", 1)):
+        conn.execute("INSERT INTO documents (title, category, file, public) VALUES (?, ?, ?, ?)", (t, c, f, pub))
+docs = server.public_documents()
+check([d["title"] for d in docs] == ["Beitrittsantrag", "Formular"] and all(d["url"].startswith("/bild/") for d in docs), "Dokumente nur öffentlich und vorhanden")
+html = website.render("downloads", {**data, "documents": docs})
+check("Beitrittsantrag" in html and "Protokoll" not in html and 'formular.docx" download' in html and "Word, 1 KB" in html, "Downloads-Seite")
+check("Beitrittsantrag" in website.render("mitgliedschaft", {**data, "documents": docs}) and "Formular<" not in website.render("mitgliedschaft", {**data, "documents": docs}),
+      "Mitgliedschaft zeigt nur Kategorie Mitgliedschaft")
+
 # Hub ohne Inline-Handler und Inline-Skripte (strenge CSP), Klicks nur über data-do
 import re  # noqa: E402
 for f in [ROOT / "static" / "index.html", *sorted((ROOT / "static").glob("*.js")), *sorted((ROOT / "static" / "pages").glob("*.js"))]:

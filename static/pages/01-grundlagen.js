@@ -22,7 +22,17 @@ const groupLabel = g => (g.name || '?') + (g.weekday ? `, ${weekdayName(g.weekda
 const eventLabel = e => `${fmtDate(e.date)} ${e.title || ''}`;
 
 /* ---------- Feld-Definitionen der Tabellen ---------- */
+const DOC_CATEGORIES = ['Mitgliedschaft', 'Satzung und Ordnungen', 'Reitunterricht', 'Stall und Einsteller', 'Turniere und Lehrgänge', 'Sonstiges'];
 const F = {
+  documents: [
+    { key: 'title', label: 'Titel', required: true, full: true },
+    { key: 'category', label: 'Kategorie', type: 'select', options: DOC_CATEGORIES },
+    { key: 'sort', label: 'Reihenfolge', type: 'number', hint: 'Kleinere Zahl steht weiter oben.' },
+    { key: 'file', label: 'Datei (PDF, Word, Excel, OpenOffice)', type: 'file', full: true, accept: '.pdf,.docx,.odt,.xlsx,.ods,application/pdf' },
+    { key: 'description', label: 'Beschreibung', type: 'textarea', full: true },
+    { key: 'public', label: 'Auf der Webseite zum Herunterladen (sonst nur im Hub)', type: 'check', full: true,
+      hint: 'Öffentlich: unter /downloads, Kategorie Mitgliedschaft auch auf der Seite Mitgliedschaft.' },
+  ],
   members: [
     { key: 'first_name', label: 'Vorname' },
     { key: 'last_name', label: 'Nachname' },

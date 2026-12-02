@@ -32,7 +32,7 @@ App.pages.contacts = async (view) => {
 /* Änderungsprotokoll (nur Admins) */
 const TABLE_NAMES = { mail_accounts: 'E-Mails', admin_notes: 'Notizen', hub_plans: 'Planung', media: 'Mediathek', articles: 'News', members: 'Mitglieder', fee_types: 'Beitragsarten',
   fee_payments: 'Beiträge', duties: 'Arbeitsdienste', contact_requests: 'Anfragen', horses: 'Pferde', horse_health: 'Gesundheit', boxes: 'Boxen', boarding_contracts: 'Einsteller',
-  lesson_groups: 'Reitstunden', lesson_participants: 'Teilnahme', lesson_attendance: 'Anwesenheit', arena_bookings: 'Hallenbelegung', trial_signups: 'Probereiten', events: 'Veranstaltungen',
+  documents: 'Dokumente', lesson_groups: 'Reitstunden', lesson_participants: 'Teilnahme', lesson_attendance: 'Anwesenheit', arena_bookings: 'Hallenbelegung', trial_signups: 'Probereiten', events: 'Veranstaltungen',
   event_entries: 'Nennungen', event_helpers: 'Helferplan', transactions: 'Buchungen', nl_groups: 'Newsletter-Gruppen', mail_lists: 'Verteiler',
   settings: 'Einstellungen', users: 'Konten', groups: 'Gruppen', backup: 'Backup' };
 
