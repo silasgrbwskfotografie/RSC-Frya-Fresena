@@ -51,7 +51,7 @@ import urllib.error
 
 import website   # öffentliche Webseite (website.py, gleiche Ordnerebene)
 
-VERSION = "1.7"
+VERSION = "1.7.1"
 APP_NAME = "RSC Frya Fresena Hub"
 ENV = os.environ.get
 HOST = ENV("TMH_HOST", "127.0.0.1")

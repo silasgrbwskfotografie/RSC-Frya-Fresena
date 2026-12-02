@@ -390,7 +390,10 @@ def event_row(ev, full=False):
         if ev.get("price"):
             bits.append(f"Kosten: {e(ev['price'])}")
         extra = (paragraphs(ev["description"]) if ev.get("description") else "") + (f'<p class="small">{"<br>".join(bits)}</p>' if bits else "")
-        if ev.get("file"):
+        if ev.get("file") and ev["file"].lower().endswith((".png", ".jpg", ".jpeg", ".webp")):   # Bild: direkt zeigen, Klick öffnet es groß
+            extra += (f'<a class="ev-img" href="{e(ev["file"])}" target="_blank" rel="noopener"><img src="{e(ev["file"])}" '
+                      f'alt="Ausschreibung: {e(ev["title"])}" loading="lazy" decoding="async"></a>')
+        elif ev.get("file"):
             extra += f'<p><a class="more" href="{e(ev["file"])}" target="_blank" rel="noopener">Ausschreibung ansehen</a></p>'
         if ev.get("signup") and full != "seite":
             extra += f'<p class="signup-state">{signup_text(ev["signup"])} <a class="more" href="/termine/{ev["id"]}#anmelden">Zur Anmeldung</a></p>'

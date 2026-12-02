@@ -298,3 +298,5 @@ form:has(input[name=anliegen]:checked:not([value="Probestunde"])) .trial-pick{di
 .docs .doc-desc{font-size:.95em}
 .docs .doc-meta{font-size:.85em;color:var(--muted)}
 .signup-state{margin:8px 0}
+.ev-img{display:block;margin:10px 0 4px;max-width:420px}
+.ev-img img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}

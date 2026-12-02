@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.7.1
+
+- Termine: Ist die Ausschreibung ein Bild, steht es direkt beim Termin (Liste unter Termine und Seite mit Anmeldung), Klick öffnet es groß. PDFs bleiben ein Link.
+
 ## 1.7
 
 - Termine mit Anmeldung über die Webseite: im Hub beim Termin „Anmeldung über die Webseite“ einschalten. Formular unter /termine/<Nummer>

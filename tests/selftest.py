@@ -212,6 +212,8 @@ check('name="password"' in html and "für alle ab" in html and 'action="/termine
 html = website.render("termin", {**data, "event": pev})
 check("Ausgebucht" in html and "<form class=\"contact\"" not in html, "Terminseite ausgebucht ohne Formular")
 check("Zur Anmeldung" in website.render("termine", {**data, "events": [pev]}), "Terminliste mit Link zur Anmeldung")
+html = website.render("termine", {**data, "events": [{**pev, "file": "/bild/abc/plakat.jpg"}, {**pev, "id": pev["id"] + 1, "file": "/bild/abc/text.pdf"}]})
+check('<img src="/bild/abc/plakat.jpg"' in html and 'href="/bild/abc/text.pdf"' in html and '<img src="/bild/abc/text.pdf"' not in html, "Ausschreibungsbild in der Terminliste")
 
 # Hub ohne Inline-Handler und Inline-Skripte (strenge CSP), Klicks nur über data-do
 import re  # noqa: E402

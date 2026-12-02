@@ -210,7 +210,7 @@ const F = {
     { key: 'signup_on', label: 'Anmeldung über die Webseite', type: 'check', hint: 'Formular unter /termine/<Nummer>, Plätze aus „Höchstens Teilnehmende“, Schluss aus dem Anmeldeschluss.' },
     { key: 'signup_password', label: 'Passwort für Mitglieder (interne Anmeldung)', hint: 'Leer = gleich für alle offen. Nur für Personen mit Schreibrecht sichtbar.' },
     { key: 'open_date', label: 'Für alle offen ab (Tag X)', type: 'date', hint: 'Ab diesem Tag geht es ohne Passwort, wenn noch Plätze frei sind. Leer = nur mit Passwort.' },
-    { key: 'file', label: 'Ausschreibung (PDF oder Bild)', type: 'file', full: true, hint: 'Erscheint auf der Webseite als Link „Ausschreibung ansehen“.' },
+    { key: 'file', label: 'Ausschreibung (PDF oder Bild)', type: 'file', full: true, hint: 'Ein Bild erscheint auf der Webseite direkt beim Termin, ein PDF als Link „Ausschreibung ansehen“.' },
     { key: 'description', label: 'Beschreibung (öffentlich)', type: 'textarea', rows: 4 },
     { key: 'notes', label: 'Interne Notizen', type: 'textarea', rows: 2 },
   ],
