@@ -28,10 +28,7 @@ REDIRECTS = {"unterricht": "/reitunterricht", "schulpferde": "/pferde", "vorstan
 # Anliegen im Kontaktformular: Wert (wie CONTACT_TOPICS in server.py), Kurzname für ?anliegen=, Beschriftung, Hinweis
 CONTACT_TOPICS = [("Probestunde", "probestunde", "Probestunde", "Reiten ausprobieren, für Kinder und Erwachsene"),
                   ("Mitgliedschaft", "mitgliedschaft", "Mitgliedschaft", "Mitglied werden, Beiträge, Warteliste"),
-                  ("Einstellplatz", "einstellplatz", "Einstellplatz", "Box oder Platz für dein eigenes Pferd"),
                   ("Allgemeine Frage", "frage", "Allgemeine Frage", "Alles andere rund um den Verein")]
-NL_CONSENT = ("Ich möchte den Newsletter des RSC Frya Fresena zu den gewählten Themen per E-Mail erhalten. "
-              "Die Einwilligung kann ich jederzeit über den Link in jeder Ausgabe widerrufen.")
 # Bilder, die im Hub (Webseite > Bilder) ersetzt werden können: Name -> (Bezeichnung, wo es erscheint)
 IMAGE_SLOTS = {
     "hero": ("Titelbild Startseite", "Großes Bild ganz oben auf der Startseite, auch Vorschaubild beim Teilen von Links"),
@@ -43,7 +40,7 @@ IMAGE_SLOTS = {
     "termine": ("Termine", "Titelbild der Seite Termine"),
     "news": ("News", "Titelbild der News-Übersicht"),
     "mitglied": ("Mitgliedschaft", "Titelbild der Seite Mitgliedschaft und Abschnitt „Mitglied werden“ auf der Startseite"),
-    "kontakt": ("Kontakt", "Titelbild der Seiten Kontakt und Newsletter"),
+    "kontakt": ("Kontakt", "Titelbild der Seite Kontakt"),
     "wartung": ("Wartungsseite", "Hintergrund der Wartungsseite (im Hub unter Verwaltung > Wartungsmodus)"),
 }
 MAINT_SLOT = "wartung"   # gepflegt nur auf der Hub-Seite Wartungsmodus, nicht unter Webseite > Bilder
@@ -60,7 +57,7 @@ START_SECTIONS = {
 REQUIRED_TEXTS = {
     "site_contact_email": "Kontakt-E-Mail", "site_address": "Anschrift der Anlage", "site_hero_text": "Startseite: Satz unter der Überschrift",
     "site_about": "Verein: Über uns", "site_history": "Verein: Geschichte", "site_board": "Verein: Vorstand",
-    "site_lessons_intro": "Reitunterricht: Einleitung", "site_lessons_offers": "Reitunterricht: Angebote", "site_lessons_prices": "Reitunterricht: Preise",
+    "site_lessons_intro": "Reitunterricht: Einleitung", "site_lessons_prices": "Reitunterricht: Preise",
     "site_horses_intro": "Schulpferde: Einleitung", "site_facility_text": "Anlage: Beschreibung", "site_facility_facts": "Anlage: Eckdaten",
     "site_membership_text": "Mitgliedschaft: Text", "site_impressum": "Impressum", "site_datenschutz": "Datenschutzerklärung",
 }
@@ -113,7 +110,40 @@ def text_or_ph(value, what):
 
 
 def paras_or_ph(value, what):
-    return paragraphs(value) if (value or "").strip() else f"<p>{placeholder(what)}</p>"
+    return rich(value) if (value or "").strip() else f"<p>{placeholder(what)}</p>"
+
+
+def _li(item):
+    """Listenpunkt; bei „Begriff: Text“ wird der kurze Begriff hervorgehoben."""
+    m = re.match(r"([^:]{2,30}):\s+(.+)", item)
+    return f"<li><b>{e(m[1])}:</b> {e(m[2])}</li>" if m else f"<li>{e(item)}</li>"
+
+
+def rich(t):
+    """Langtext aus dem Hub: Leerzeile = Absatz, „## “ = Zwischenüberschrift, „- “ = Liste, „> “ = hervorgehobener Satz. Kein HTML."""
+    out = []
+    for b in re.split(r"\n\s*\n", str(t or "").replace("\r", "")):
+        rows = [r.strip() for r in b.split("\n") if r.strip()]
+        if rows and rows[0].startswith("## "):
+            out.append(f"<h3>{e(rows.pop(0)[3:].strip())}</h3>")
+        if rows and all(r.startswith(">") for r in rows):
+            out.append('<blockquote class="pull"><p>' + "<br>".join(e(r[1:].strip()) for r in rows) + "</p></blockquote>")
+            continue
+        i = 0
+        while i < len(rows):   # Läufe aus Listenpunkten und normalen Zeilen
+            is_li = rows[i].startswith("- ")
+            j = i
+            while j < len(rows) and rows[j].startswith("- ") == is_li:
+                j += 1
+            out.append(('<ul class="checks">' + "".join(_li(r[2:].strip()) for r in rows[i:j]) + "</ul>") if is_li
+                       else "<p>" + "<br>".join(e(r) for r in rows[i:j]) + "</p>")
+            i = j
+    return "".join(out)
+
+
+def intro_part(t):
+    """Anfang eines Langtextes bis zur ersten Zwischenüberschrift (Über uns auf der Startseite)."""
+    return re.split(r"\n\s*\n(?=\s*## )", str(t or "").replace("\r", ""))[0]
 
 
 def pairs(text):
@@ -339,9 +369,6 @@ def layout(slug, title, description, body, info, extra_head="", canonical=None, 
       {f'<p class="foot-social">{icons}</p>' if icons else ''}</div>
     <div><h2 class="foot-h">Verein</h2><p><a href="/verein">Über uns</a><br><a href="/reitunterricht">Reitunterricht</a><br><a href="/pferde">Schulpferde</a><br>
       <a href="/termine">Termine</a><br><a href="/mitgliedschaft">Mitgliedschaft</a><br><a href="/news">News</a></p></div>
-    <div><h2 class="foot-h">Newsletter</h2><p>Termine, Lehrgänge und Neuigkeiten aus dem Stall per E-Mail.</p>
-      <form class="foot-nl" action="/newsletter#anmelden" method="get"><input name="email" type="email" maxlength="150" placeholder="Deine E-Mail" aria-label="E-Mail-Adresse für den Newsletter" autocomplete="email" required>
-        <button class="btn gold" type="submit">Abonnieren</button></form></div>
     <div><h2 class="foot-h">Rechtliches</h2><p><a href="/impressum">Impressum</a><br><a href="/datenschutz">Datenschutz</a><br><a class="members" href="/hub">Interner Bereich</a></p></div>
   </div>
   <p class="copy">© {datetime.now().year} {e(club)}</p>
@@ -472,17 +499,97 @@ def news_card(a):
             f'<h3>{e(a["title"])}</h3>{f"<p>{e(teaser)}</p>" if teaser else ""}<span class="more">Weiterlesen</span></div></a>')
 
 
-def offer_cards(info, limit=None):
-    offers = pairs(info.get("site_lessons_offers"))[:limit] if limit else pairs(info.get("site_lessons_offers"))
+UMLAUTE = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
+PROBE_BTN = '<a class="btn sq" href="/kontakt?anliegen=probestunde#formular">Probestunde anfragen <span aria-hidden="true">&rarr;</span></a>'
+
+
+def offer_id(o, i):
+    slug = re.sub(r"[^a-z0-9]+", "-", (o.get("name") or "").lower().translate(UMLAUTE)).strip("-")
+    return f"angebot-{slug or i + 1}"
+
+
+def offer_points(o):
+    return [x.strip().lstrip("-").strip() for x in (o.get("points") or "").splitlines() if x.strip()]
+
+
+def checks(items):
+    return '<ul class="checks">' + "".join(_li(x) for x in items) + "</ul>" if items else ""
+
+
+def offer_price(o):
+    if not o.get("price"):
+        return f"<p>{placeholder('Preis')}</p>"
+    unit = f"<small>{e(o['unit'])}</small>" if o.get("unit") else ""
+    return f'<p class="pc-price">{e(o["price"])}{unit}</p>'
+
+
+def offer_card(o, i):
+    """Karte eines Angebots (Bild, Name, Untertitel, Alter, Preis, Stichpunkte, Knöpfe). Daten aus dem Hub (site_lessons_cards)."""
+    name = o.get("name") or "Angebot"
+    has_text = bool((o.get("text") or "").strip())
+    img = (f'<img src="{e(o["image"])}" alt="{e(name)}" loading="lazy" decoding="async">' if o.get("image")
+           else f'<div class="pc-noimg"><img src="{asset("logo.webp")}" alt="" loading="lazy"></div>')
+    badge = f'<span class="pc-badge">{e(o["badge"])}</span>' if o.get("badge") else ""
+    tag = f'<p class="pc-tag">{e(o["tagline"])}</p>' if o.get("tagline") else ""
+    age = f'<span class="pc-age">{e(o["age"])}</span>' if o.get("age") else ""
+    lst = checks(offer_points(o))
+    if not (tag or lst or has_text):
+        lst = f"<p>{placeholder('Beschreibung ' + name)}</p>"
+    more = f'<a class="pc-more" href="/reitunterricht#{offer_id(o, i)}">Mehr erfahren</a>' if has_text else ""
+    return (f'<article class="pcard reveal{" featured" if badge else ""}"><div class="pc-img">{img}</div><div class="pc-body">{badge}'
+            f'<p class="pc-name">{e(name)}</p>{tag}{age}{offer_price(o)}{lst}'
+            f'<div class="pc-actions">{PROBE_BTN}{more}</div></div></article>')
+
+
+def offer_grid(offers, limit=None):
     if not offers:
-        return f"<p>{placeholder('Angebote, eine Zeile pro Angebot: Titel | Beschreibung')}</p>"
-    return '<div class="offer-grid">' + "".join(f'<div class="offer reveal"><h3>{e(t)}</h3>{f"<p>{e(d)}</p>" if d else ""}</div>' for t, d in offers) + "</div>"
+        return f"<p>{placeholder('Angebote: im Hub unter Webseite > Texte > Reitunterricht anlegen')}</p>"
+    return '<div class="pgrid">' + "".join(offer_card(o, i) for i, o in enumerate(offers[:limit] if limit else offers)) + "</div>"
+
+
+def offer_details(offers):
+    """Ausführliche Beschreibung je Angebot (nur mit Text), abwechselnd farbig hinterlegt, daneben „Auf einen Blick“."""
+    out = []
+    for i, o in enumerate(offers):
+        if not (o.get("text") or "").strip():
+            continue
+        name = o.get("name") or "Angebot"
+        price = " ".join(x for x in (o.get("price"), o.get("unit")) if x)
+        facts = "".join(f'<div class="od-row"><span>{k}</span><b>{e(v)}</b></div>' for k, v in (("Alter", o.get("age")), ("Preis", price)) if v)
+        img = f'<img class="od-img" src="{e(o["image"])}" alt="{e(name)}" loading="lazy" decoding="async">' if o.get("image") else ""
+        aside = (f'<aside class="od-aside">{img}<div class="side-box">{section_head("Auf einen Blick", name)}{facts}'
+                 f'{checks(offer_points(o))}{PROBE_BTN}</div></aside>')
+        tag = f'<p class="lead">{e(o["tagline"])}</p>' if o.get("tagline") else ""
+        cls = "band light" if len(out) % 2 == 0 else "od-plain"
+        out.append(f'<section class="{cls}" id="{offer_id(o, i)}"><div class="wrap od"><div class="rich">'
+                   f'<p class="eyebrow">{e(o.get("age") or "Angebot")}</p><h2>{e(name)}</h2>{tag}{rich(o["text"])}'
+                   f'<p><a class="more" href="#angebote">Alle Angebote</a></p></div>{aside}</div></section>')
+    return "".join(out)
+
+
+def area_cards(t):
+    """Entwicklungsbereiche: je Block erste Zeile Titel, darunter Punkte mit „- “; Leerzeile trennt die Blöcke."""
+    blocks = [[r.strip() for r in b.split("\n") if r.strip()] for b in re.split(r"\n\s*\n", str(t or "").replace("\r", ""))]
+    cards = [f'<article class="area reveal"><span class="area-no">{n:02d}</span><h3>{e(rows[0].lstrip("#").strip())}</h3>'
+             f'{checks([r.lstrip("-").strip() for r in rows[1:]])}</article>'
+             for n, rows in enumerate((b for b in blocks if b), 1)]
+    return f'<div class="areas">{"".join(cards)}</div>' if cards else ""
+
+
+def price_table(t):
+    """Preise als Zeilen „Leistung | Preis“ oder „Leistung | Rhythmus | Preis“."""
+    rows = [[c.strip() for c in r.split("|")] for r in str(t or "").splitlines() if r.strip()]
+    if not rows:
+        return f"<p>{placeholder('Preise, eine Zeile pro Preis: Leistung | Rhythmus | Preis')}</p>"
+    body = "".join(f'<tr><th scope="row">{e(c[0])}</th><td class="muted">{e(" ".join(c[1:-1]))}</td>'
+                   f'<td class="pr">{e(c[-1]) if len(c) > 1 and c[-1] else placeholder("Preis")}</td></tr>' for c in rows)
+    return f'<table class="prices"><tbody>{body}</tbody></table>'
 
 
 # ---------------------------------------------------------------------------
 # Seiten
 # ---------------------------------------------------------------------------
-def page_start(info, horses, events, articles, layout_order):
+def page_start(info, horses, events, articles, layout_order, offers=()):
     club = info.get("club_name") or "RSC Frya Fresena e. V."
     title = (info.get("site_hero_title") or "").strip() or club
     img = picture("hero", "100vw", "hero-img", eager=True, ph=False)
@@ -494,10 +601,10 @@ def page_start(info, horses, events, articles, layout_order):
   {'' if img else f'<p class="hero-ph">{placeholder("Foto Titelbild")}</p>'}
 </div></section>"""
     sec = {}
-    sec["wer"] = f"""<section class="wrap split reveal"><div>{section_head("Über uns", club)}{paras_or_ph(info.get("site_about"), "Über uns")}
+    sec["wer"] = f"""<section class="wrap split reveal"><div>{section_head("Über uns", club)}<div class="rich">{paras_or_ph(intro_part(info.get("site_about")), "Über uns")}</div>
   <p><a class="more" href="/verein">Mehr über den Verein</a></p></div><div class="split-img">{picture("verein", "(min-width: 900px) 45vw, 100vw")}</div></section>"""
     sec["angebote"] = f"""<section class="band"><div class="wrap">{section_head("Reitunterricht", "Unsere Angebote", '<a class="more" href="/reitunterricht">Alle Angebote und Preise</a>')}
-  {offer_cards(info, 6)}</div></section>"""
+  {offer_grid(list(offers), 4)}</div></section>"""
     sec["pferde"] = (f"""<section class="wrap">{section_head("Schulpferde", "Unsere Schulpferde", '<a class="more" href="/pferde">Alle Schulpferde</a>')}
   <div class="horse-grid">{"".join(horse_card(h) for h in horses[:4])}</div></section>""" if horses else "")
     sec["termine"] = f"""<section class="wrap">{section_head("Termine", "Was als Nächstes ansteht", '<a class="more" href="/termine">Alle Termine</a>')}
@@ -516,32 +623,43 @@ def page_verein(info):
     board = pairs(info.get("site_board"))
     board_html = ('<div class="board">' + "".join(f'<div class="person"><p class="role">{e(r)}</p><p class="name">{e(n) if n else placeholder("Name")}</p></div>'
                                                   for r, n in board) + "</div>") if board else f"<p>{placeholder('Vorstand, eine Zeile pro Person: Funktion | Name')}</p>"
+    club = info.get("club_name") or "RSC Frya Fresena e. V."
     body = f"""{page_hero("verein", "Der Verein", "Über uns")}
-<section class="wrap narrow">{section_head("Wer wir sind", info.get("club_name") or "RSC Frya Fresena e. V.")}{paras_or_ph(info.get("site_about"), "Über uns")}</section>
-<section class="band light"><div class="wrap narrow">{section_head("Geschichte", "Unsere Geschichte")}{paras_or_ph(info.get("site_history"), "Geschichte des Vereins")}</div></section>
-<section class="wrap">{section_head("Vorstand", "Ansprechpersonen")}{board_html}
+<section class="wrap narrow">{section_head("Wer wir sind", info.get("site_about_title") or club)}<div class="rich">{paras_or_ph(info.get("site_about"), "Über uns")}</div></section>
+<section class="band light"><div class="wrap narrow">{section_head("Unsere Geschichte", info.get("site_history_title") or "Unsere Geschichte")}
+  <div class="rich">{paras_or_ph(info.get("site_history"), "Geschichte des Vereins")}</div></div></section>
+<section class="wrap">{section_head("Ansprechpersonen", "Vorstand")}{board_html}
   <p><a class="more" href="/kontakt#formular">Zum Kontaktformular</a></p></section>"""
     return layout("verein", "Verein", seo_desc(info, "verein", "Der Verein RSC Frya Fresena: wer wir sind, Geschichte und Vorstand."), body, info)
 
 
-def page_lessons(info, horses):
-    prices = pairs(info.get("site_lessons_prices"))
-    price_html = ('<table class="prices"><tbody>' + "".join(f'<tr><th scope="row">{e(a)}</th><td>{e(b) if b else placeholder("Preis")}</td></tr>' for a, b in prices)
-                  + "</tbody></table>") if prices else f"<p>{placeholder('Preise, eine Zeile pro Preis: Leistung | Preis')}</p>"
+def page_lessons(info, horses, offers=()):
+    offers = list(offers)
     volti = ""
     if info.get("site_volti_on") == "1":
         volti = f"""<section class="wrap split reveal" id="voltigieren"><div>{section_head("Voltigieren", "Turnen auf dem Pferd")}
   {paras_or_ph(info.get("site_volti_text"), "Text zum Voltigieren")}
   <a class="btn line" href="/kontakt?anliegen=probestunde#formular">Schnuppern anfragen</a></div>
   <div class="split-img">{picture("voltigieren", "(min-width: 900px) 45vw, 100vw")}</div></section>"""
+    areas = area_cards(info.get("site_lessons_areas"))
+    areas_html = (f'<section class="band light"><div class="wrap">{section_head("Unser Fundament", info.get("site_lessons_areas_title") or "Entwicklungsbereiche")}'
+                  f"{areas}</div></section>") if areas else ""
+    outro = (info.get("site_lessons_outro") or "").strip()
+    outro_html = f'<section class="wrap narrow rich">{rich(outro)}</section>' if outro else ""
+    note = (info.get("site_lessons_prices_note") or "").strip() or "Fragen zu Unterricht und Preisen klären wir gern persönlich."
+    horses_html = (f'<section class="wrap">{section_head("Schulpferde", "Mit wem du reitest", """<a class="more" href="/pferde">Alle Schulpferde</a>""")}'
+                   f'<div class="horse-grid">{"".join(horse_card(h) for h in horses[:4])}</div></section>') if horses else ""
     body = f"""{page_hero("unterricht", "Reiten lernen", "Reitunterricht")}
-<section class="wrap narrow">{paras_or_ph(info.get("site_lessons_intro"), "Einleitung Reitunterricht")}</section>
-<section class="band light"><div class="wrap">{section_head("Angebote", "Unterricht und Kurse")}{offer_cards(info)}</div></section>
+<section class="wrap narrow">{section_head("Unser Reitunterricht", info.get("site_lessons_title") or "Reitunterricht")}
+  <div class="rich">{paras_or_ph(info.get("site_lessons_intro"), "Einleitung Reitunterricht")}</div></section>
+{areas_html}
+{outro_html}
+<section class="wrap" id="angebote">{section_head("Angebote", "Unterricht und Kurse", '<a class="more" href="#preise">Alle Preise</a>')}{offer_grid(offers)}</section>
+{offer_details(offers)}
 {volti}
-<section class="wrap narrow">{section_head("Preise", "Was es kostet")}{price_html}
-  <p class="small muted">Fragen zu Unterricht und Preisen klären wir gern persönlich.</p></section>
-{f'''<section class="wrap">{section_head("Schulpferde", "Mit wem du reitest", '<a class="more" href="/pferde">Alle Schulpferde</a>')}
-  <div class="horse-grid">{"".join(horse_card(h) for h in horses[:4])}</div></section>''' if horses else ""}
+<section class="wrap narrow" id="preise">{section_head("Preise", "Was es kostet")}{price_table(info.get("site_lessons_prices"))}
+  <p class="small muted">{e(note)}</p></section>
+{horses_html}
 <section class="cta-band"><div class="wrap"><h2>Lust auf eine Probestunde?</h2><p>Schreib uns kurz, wir melden uns mit einem Termin.</p>
   <a class="btn gold" href="/kontakt?anliegen=probestunde#formular">Probestunde anfragen</a></div></section>"""
     return layout("reitunterricht", "Reitunterricht", seo_desc(info, "reitunterricht", "Reitunterricht beim RSC Frya Fresena: Angebote, Kurse und Preise."), body, info)
@@ -550,7 +668,7 @@ def page_lessons(info, horses):
 def page_horses(info, horses):
     grid = f'<div class="horse-grid">{"".join(horse_card(h) for h in horses)}</div>' if horses else "<p>Hier stellen wir bald unsere Schulpferde vor.</p>"
     body = f"""{page_hero("pferde", "Unsere Vierbeiner", "Schulpferde")}
-<section class="wrap narrow">{paras_or_ph(info.get("site_horses_intro"), "Einleitung Schulpferde")}</section>
+<section class="wrap narrow rich">{paras_or_ph(info.get("site_horses_intro"), "Einleitung Schulpferde")}</section>
 <section class="wrap">{grid}</section>"""
     return layout("pferde", "Schulpferde", seo_desc(info, "pferde", "Die Schulpferde des RSC Frya Fresena."), body, info)
 
@@ -559,14 +677,17 @@ def page_facility(info):
     facts = [x.strip() for x in (info.get("site_facility_facts") or "").splitlines() if x.strip()]
     facts_html = ('<ul class="facts">' + "".join(f"<li>{e(x)}</li>" for x in facts) + "</ul>") if facts else f"<p>{placeholder('Eckdaten der Anlage, eine pro Zeile')}</p>"
     addr, maps = (info.get("site_address") or "").strip(), maps_url(info)
+    boarding = (info.get("site_boarding_text") or "").strip()
+    map_link = f'<a class="more" href="{e(maps)}" target="_blank" rel="noopener">Auf der Karte öffnen</a>' if maps else ""
+    anfahrt = (f'<div class="side-box">{section_head("Anfahrt", "So findest du uns")}<p>{lines(addr) if addr else placeholder("Anschrift der Anlage")}</p>'
+               f'{rich(info.get("site_directions"))}{map_link}</div>')
+    boarding_html = f'<div>{section_head("Einstellplätze", "Pensionspferde")}<div class="rich">{rich(boarding)}</div></div>' if boarding else ""
     body = f"""{page_hero("anlage", "Unser Zuhause", "Die Anlage")}
-<section class="wrap split"><div>{section_head("Anlage", "Halle, Platz und Stall")}{paras_or_ph(info.get("site_facility_text"), "Beschreibung der Anlage")}</div>
+<section class="wrap split top"><div>{section_head("Anlage", info.get("site_facility_title") or "Unsere Anlage")}
+  <div class="rich">{paras_or_ph(info.get("site_facility_text"), "Beschreibung der Anlage")}</div></div>
   <div class="side-box">{section_head("Eckdaten", "Auf einen Blick")}{facts_html}</div></section>
-<section class="band light"><div class="wrap split"><div>{section_head("Einstellplätze", "Pensionspferde")}{paras_or_ph(info.get("site_boarding_text"), "Text zu Einstellplätzen")}
-  <a class="btn dark" href="/kontakt?anliegen=einstellplatz#formular">Einstellplatz anfragen</a></div>
-  <div class="side-box">{section_head("Anfahrt", "So findest du uns")}<p>{lines(addr) if addr else placeholder("Anschrift der Anlage")}</p>
-  {f'<a class="more" href="{e(maps)}" target="_blank" rel="noopener">Auf der Karte öffnen</a>' if maps else ''}</div></div></section>"""
-    return layout("anlage", "Anlage", seo_desc(info, "anlage", "Die Reitanlage des RSC Frya Fresena: Halle, Platz, Stall und Einstellplätze."), body, info)
+<section class="band light"><div class="wrap split top">{boarding_html}{anfahrt}</div></section>"""
+    return layout("anlage", "Anlage", seo_desc(info, "anlage", "Die Reitanlage des RSC Frya Fresena: Reitplatz, Reitzelt, Stall und Anfahrt."), body, info)
 
 
 def page_events(info, events):
@@ -661,7 +782,7 @@ def page_contact(info, sent=None, preselect="", trial=None):
     addr, maps = (info.get("site_address") or "").strip(), maps_url(info)
     topics = "".join(f'<label class="topic"><input type="radio" name="anliegen" value="{e(v)}" {"checked" if v == pick else ""}>'
                      f'<span><b>{e(label)}</b><small>{e(hint)}</small></span></label>' for v, _, label, hint in CONTACT_TOPICS)
-    body = f"""{page_hero("kontakt", "Kontakt", "Schreib uns", "Probestunde, Mitgliedschaft, Einstellplatz oder eine Frage: Wir melden uns so schnell wie möglich.")}
+    body = f"""{page_hero("kontakt", "Kontakt", "Schreib uns", "Probestunde, Mitgliedschaft oder eine Frage: Wir melden uns so schnell wie möglich.")}
 <section class="wrap contact-wrap" id="formular">
   <div class="contact-main">{section_head("Kontaktformular", "Deine Nachricht")}
     {form_msg}
@@ -687,12 +808,9 @@ def page_contact(info, sent=None, preselect="", trial=None):
       {f'<p><b>Telefon</b><br><a href="tel:{e(re.sub(r"[^0-9+]", "", phone))}">{e(phone)}</a></p>' if phone else ''}</div>
     <div class="side-box"><p class="eyebrow">Anlage</p><p>{lines(addr) if addr else placeholder("Anschrift der Anlage")}</p>
       {f'<a class="more" href="{e(maps)}" target="_blank" rel="noopener">Anfahrt auf der Karte</a>' if maps else ''}</div>
-    <div class="side-box"><p class="eyebrow">Newsletter</p><p>Termine und Neuigkeiten direkt ins Postfach.</p>
-      <form class="foot-nl light" action="/newsletter#anmelden" method="get"><input name="email" type="email" maxlength="150" placeholder="Deine E-Mail" aria-label="E-Mail-Adresse für den Newsletter" autocomplete="email" required>
-        <button class="btn dark" type="submit">Abonnieren</button></form></div>
   </aside>
 </section>"""
-    return layout("kontakt", "Kontakt", seo_desc(info, "kontakt", "Kontakt zum RSC Frya Fresena: Probestunde, Mitgliedschaft, Einstellplatz und Fragen."), body, info)
+    return layout("kontakt", "Kontakt", seo_desc(info, "kontakt", "Kontakt zum RSC Frya Fresena: Probestunde, Mitgliedschaft und Fragen."), body, info)
 
 
 def page_links(data):
@@ -778,44 +896,12 @@ def page_maintenance(data):
 </body></html>"""
 
 
-def page_newsletter(info, n):
-    """Newsletter: anmelden (Themen und Einwilligung), bestätigen und abmelden (nur über Knopf, damit Linkprüfer in Mailprogrammen nichts auslösen)."""
-    mode = n.get("mode") or "form"
-    msgs = {"ok": '<p class="msg ok">Fast geschafft! Wir haben dir eine E-Mail geschickt. Bitte bestätige darin deine Anmeldung, erst dann bekommst du den Newsletter.</p>',
-            "fehler": '<p class="msg err">Das hat nicht geklappt. Bitte gib eine gültige E-Mail-Adresse an und bestätige die Einwilligung.</p>',
-            "gruppe": '<p class="msg err">Bitte wähle mindestens ein Thema aus.</p>', "mensch": POW_MSG,
-            "bestaetigt": '<p class="msg ok">Danke! Deine Anmeldung ist bestätigt. Du bekommst ab jetzt unseren Newsletter.</p>',
-            "abgemeldet": '<p class="msg ok">Du bist abgemeldet und bekommst keinen Newsletter mehr.</p>',
-            "abgelaufen": '<p class="msg err">Dieser Bestätigungslink ist abgelaufen oder wurde schon benutzt. Melde dich einfach noch einmal an.</p>'}
-    if mode == "confirm":
-        title = "Anmeldung bestätigen"
-        main = (f'<p>Bitte bestätige mit dem Knopf, dass du unseren Newsletter erhalten möchtest.</p><form method="post" action="/newsletter/bestaetigen/{e(n.get("token", ""))}">'
-                '<button class="btn dark" type="submit">Anmeldung bestätigen</button></form>' if n.get("valid") else msgs["abgelaufen"] + '<p><a class="more" href="/newsletter#anmelden">Zur Anmeldung</a></p>')
-    elif mode == "unsub":
-        title = "Newsletter abbestellen"
-        main = (f'<p>Möchtest du unseren Newsletter wirklich abbestellen? Du kannst dich jederzeit wieder anmelden.</p><form method="post" action="/newsletter/abmelden/{e(n.get("token", ""))}">'
-                '<button class="btn dark" type="submit">Newsletter abbestellen</button></form>' if n.get("valid")
-                else '<p class="msg err">Dieser Abmeldelink stimmt nicht. Bitte nutze den Link aus einer aktuellen Ausgabe oder schreib uns über das <a href="/kontakt?anliegen=frage#formular">Kontaktformular</a>.</p>')
-    else:
-        title = "Newsletter"
-        groups = n.get("groups") or []
-        choose = ("".join(f'<label class="topic"><input type="checkbox" name="gruppe" value="{g["id"]}"><span><b>{e(g["name"])}</b>'
-                          + (f'<small>{e(g["description"])}</small>' if g["description"] else "") + '</span></label>' for g in groups))
-        main = f"""<p>Termine, Lehrgänge und Neuigkeiten aus dem Verein direkt in dein Postfach. Abbestellen geht jederzeit mit einem Klick.</p>
-  {msgs.get(n.get("sent") or "", "")}
-  <form class="contact" method="post" action="/newsletter" id="anmelden">
-    {f'<fieldset class="topics"><legend>Welche Themen interessieren dich?</legend>{choose}</fieldset>' if groups else ''}
-    <div class="row2"><label>E-Mail<input name="email" type="email" required maxlength="150" autocomplete="email" value="{e(n.get("email", ""))}"></label>
-      <label>Vorname (optional)<input name="name" maxlength="80" autocomplete="given-name"></label></div>
-    <label class="hp" aria-hidden="true">Bitte leer lassen<input name="website" tabindex="-1" autocomplete="off"></label>
-    <label class="check"><input type="checkbox" name="consent" value="1" required> <span>{e(NL_CONSENT)} Mehr in der <a href="/datenschutz">Datenschutzerklärung</a>.</span></label>
-    {POW_BOX}
-    <button class="btn dark" type="submit">Newsletter abonnieren</button>
-    <p class="small muted">Du bekommst gleich eine E-Mail mit einem Bestätigungslink. Erst nach dem Klick bist du angemeldet.</p>
-  </form>"""
-    body = f"""{page_hero("kontakt", "Immer auf dem Laufenden", title)}
-<section class="wrap contact-wrap"><div class="contact-main">{main}</div></section>"""
-    return layout("newsletter", title, "Newsletter des RSC Frya Fresena: Termine und Neuigkeiten per E-Mail.", body, info)
+def page_newsletter_gone(info):
+    """Newsletter eingestellt (1.9): Hinweis für alte Links aus Mails (An- und Abmelden)."""
+    body = """<section class="wrap narrow legal"><h1>Newsletter</h1>
+  <p>Unseren Newsletter gibt es nicht mehr. Du bekommst von uns keine Newsletter-Mails mehr und musst dich nicht abmelden.</p>
+  <p>Neuigkeiten findest du unter <a href="/news">News</a> und <a href="/termine">Termine</a>.</p></section>"""
+    return layout("newsletter", "Newsletter", "", body, info, noindex=True)
 
 
 def legal_inline(t):
@@ -1043,11 +1129,11 @@ def render(slug, data, sent=None):
 def render_page(slug, data, sent, site):
     info = data["info"]
     if slug == "":
-        return page_start(info, data.get("horses") or [], data.get("events") or [], data.get("articles") or [], site.get("layout"))
+        return page_start(info, data.get("horses") or [], data.get("events") or [], data.get("articles") or [], site.get("layout"), data.get("offers") or [])
     if slug == "verein":
         return page_verein(info)
     if slug == "reitunterricht":
-        return page_lessons(info, data.get("horses") or [])
+        return page_lessons(info, data.get("horses") or [], data.get("offers") or [])
     if slug == "pferde":
         return page_horses(info, data.get("horses") or [])
     if slug == "anlage":
@@ -1067,7 +1153,7 @@ def render_page(slug, data, sent, site):
     if slug == "links":
         return page_links(data)
     if slug == "newsletter":
-        return page_newsletter(info, data.get("nl") or {})
+        return page_newsletter_gone(info)
     if slug == "kontakt":
         return page_contact(info, sent, data.get("preselect") or "", data.get("trial") or {})
     if slug in LEGAL:

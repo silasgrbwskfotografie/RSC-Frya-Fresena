@@ -50,11 +50,15 @@ def solve():
 st, h, b = req("/healthz")
 check(st == 200 and json.loads(b)["ok"], "Healthcheck")
 for path in ("/", "/verein", "/reitunterricht", "/pferde", "/anlage", "/termine", "/news", "/mitgliedschaft", "/downloads", "/kontakt",
-             "/impressum", "/datenschutz", "/newsletter"):
+             "/impressum", "/datenschutz"):
     st, h, b = req(path)
     check(st == 200 and b"<html" in b[:400].lower(), f"Webseite {path}")
     check("script-src 'self'" in h.get("Content-Security-Policy", ""), f"CSP Webseite {path}")
     check(b"noindex" in b, f"Webseite {path} noindex (Standard)")
+st, h, b = req("/reitunterricht")
+check(b.count(b'<article class="pcard') == 4 and b"angebot-ponyhelden" in b, "Reitunterricht mit Angebotskarten aus den Standardtexten")
+st, h, b = req("/newsletter")
+check(st == 410 and "nicht mehr".encode() in b, "Newsletter eingestellt (410 mit Hinweis)")
 st, h, b = req("/hallenplan")
 check(st == 301 and h.get("Location", "").startswith("/termine"), "Hallenplan leitet auf Termine")
 st, h, b = req("/termine/999999")
@@ -88,7 +92,8 @@ for path in ("/api/dashboard", "/api/navcounts", "/api/settings", "/api/admin/in
              "/api/me/sessions", "/api/trial", "/api/trial_signups", "/api/documents", "/api/members", "/api/horses", "/api/lesson_groups", "/api/events", "/api/fee_types"):
     st, h, b = req(path)
     check(st == 200, f"API {path}")
-for path, m in (("/api/transactions", "GET"), ("/api/arena_bookings", "GET"), ("/api/fees/book", "POST")):
+for path, m in (("/api/transactions", "GET"), ("/api/arena_bookings", "GET"), ("/api/fees/book", "POST"),
+                ("/api/boxes", "GET"), ("/api/boarding_contracts", "GET"), ("/api/nl_groups", "GET"), ("/api/newsletter", "GET")):
     st, h, b = req(path, m, {} if m == "POST" else None, {"X-TMH": "1"})
     check(st == 404, f"Ausgebaut: {m} {path}")
 st, h, b = req("/api/members", "POST", {"first_name": "Test"})

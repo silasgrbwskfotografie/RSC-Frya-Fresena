@@ -14,7 +14,7 @@ RUN apt-get update \
  && mkdir -p /data && chown rsc /data
 
 WORKDIR /app
-COPY --chown=rsc server.py website.py rechtstexte.py krypto.py ./
+COPY --chown=rsc server.py website.py rechtstexte.py krypto.py webtexte.py ./
 COPY --chown=rsc static ./static
 COPY --chown=rsc web ./web
 

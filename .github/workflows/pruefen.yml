@@ -26,8 +26,8 @@ jobs:
 
       - name: Syntax Python
         run: |
-          python -m py_compile server.py website.py rechtstexte.py krypto.py deploy/updater/rsc-updater.py tests/selftest.py tests/smoke.py
-          pip install --quiet pyflakes && python -m pyflakes server.py website.py rechtstexte.py krypto.py
+          python -m py_compile server.py website.py rechtstexte.py krypto.py webtexte.py deploy/updater/rsc-updater.py tests/selftest.py tests/smoke.py
+          pip install --quiet pyflakes && python -m pyflakes server.py website.py rechtstexte.py krypto.py webtexte.py
 
       - name: Syntax JavaScript
         run: for f in static/*.js static/pages/*.js web/assets/*.js; do node --check "$f" || exit 1; done

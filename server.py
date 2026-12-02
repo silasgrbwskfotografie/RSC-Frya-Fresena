@@ -51,7 +51,7 @@ import urllib.error
 
 import website   # öffentliche Webseite (website.py, gleiche Ordnerebene)
 
-VERSION = "1.8"
+VERSION = "1.10"
 APP_NAME = "RSC Frya Fresena Hub"
 ENV = os.environ.get
 HOST = ENV("TMH_HOST", "127.0.0.1")
@@ -83,7 +83,7 @@ SSH_USER = ENV("TMH_SSH_USER", "<benutzer>")   # nur für die Befehle auf der Se
 SSH_KEY = ENV("TMH_SSH_KEY", "<schluessel>")    # Name der Schlüsseldatei am PC (ohne Endung), nur Anzeige
 
 # Anliegen im Kontaktformular der Webseite (landet als Quelle in contact_requests), gleiche Liste in website.py (CONTACT_TOPICS)
-CONTACT_TOPICS = ("Probestunde", "Mitgliedschaft", "Einstellplatz", "Allgemeine Frage")
+CONTACT_TOPICS = ("Probestunde", "Mitgliedschaft", "Allgemeine Frage")   # 1.10: keine Einstellplätze mehr
 
 # ---------------------------------------------------------------------------
 # Datenbank-Schema
@@ -409,6 +409,7 @@ TABLES = {
 }
 
 from rechtstexte import LEGAL_IMPRESSUM, LEGAL_DATENSCHUTZ, OLD_LEGAL_DATENSCHUTZ   # Rechtstexte in rechtstexte.py
+from webtexte import SITE_TEXTS   # Standardtexte der Webseite in webtexte.py
 
 DEFAULT_SETTINGS = {
     "club_name": "RSC Frya Fresena e. V.",
@@ -422,7 +423,6 @@ DEFAULT_SETTINGS = {
     "site_history": "",
     "site_board": "",                          # Vorstand: eine Zeile pro Person, „Funktion | Name“
     "site_lessons_intro": "",
-    "site_lessons_offers": "",                 # Angebote: eine Zeile pro Angebot, „Titel | Beschreibung“
     "site_lessons_prices": "",                 # Preise: eine Zeile pro Preis, „Leistung | Preis“
     "site_volti_on": "",                       # 1 = Abschnitt Voltigieren zeigen
     "site_volti_text": "",
@@ -478,7 +478,8 @@ DEFAULT_SETTINGS = {
     "work_hours_default": "",                  # Pflicht-Arbeitsstunden pro Mitglied und Jahr (leer = keine Pflicht)
     "health_remind_days": "7",                 # Erinnerung an Impfung, Hufschmied, Wurmkur so viele Tage vorher
 }
-SITE_TEXTS_VERSION = "1"   # erhöhen, wenn neue Standardtexte in leere Felder bestehender Server übernommen werden sollen
+DEFAULT_SETTINGS.update(SITE_TEXTS)   # Vereinstexte (1.10): Titel, Langtexte, Angebote als JSON (site_lessons_cards)
+SITE_TEXTS_VERSION = "2"   # erhöhen, wenn neue Standardtexte in leere Felder bestehender Server übernommen werden sollen
 
 
 DB_LOCK = threading.RLock()   # exklusiv beim Einspielen eines Backups
@@ -501,27 +502,26 @@ TABLE_AREA = {
     "hub_plans": "admin", "admin_notes": "admin",   # kein Bereich: nur Admins (siehe ADMIN_TABLES)
 }
 # Ausgebaut (1.8): Tabellen bleiben in der Datenbank und im Backup, sind aber über die API nicht mehr erreichbar
-RETIRED_TABLES = {"transactions", "arena_bookings"}
+RETIRED_TABLES = {"transactions", "arena_bookings", "boxes", "boarding_contracts", "nl_groups"}   # 1.9: Boxen, Einsteller, Newsletter
 ADMIN_TABLES = {"hub_plans", "admin_notes"}   # nur für Admins lesbar und änderbar, unabhängig von Gruppenrechten
 # Tabellen, die mehrere Bereiche verwalten dürfen: es zählt das höchste Recht dieser Bereiche
 TABLE_AREAS_ANY = {
     "fee_payments": ("mitglieder", "finanzen"),
-    "boarding_contracts": ("stall", "finanzen"),
     "duties": ("mitglieder", "stall", "veranstaltungen"),
     "contact_requests": ("mitglieder", "verein", "unterricht", "stall"),
     "documents": ("verein", "medien"),   # Dokumente pflegen: Verein oder Medien
     "trial_signups": ("unterricht", "mitglieder"),
 }
 # Nachschlage-Tabellen: lesbar für alle, die irgendeinen Bereich sehen (Auswahllisten: Pferd, Mitglied, Veranstaltung)
-SHARED_READ = {"members", "horses", "boxes", "events", "lesson_groups", "fee_types", "media", "documents"}   # documents: interne Dokumente für alle im Hub
+SHARED_READ = {"members", "horses", "events", "lesson_groups", "fee_types", "media", "documents"}   # documents: interne Dokumente für alle im Hub
 # Felder, die nur mit Finanz-Leserecht sichtbar sind
-FINANCE_FIELDS = {"boxes": ("rent",)}
+FINANCE_FIELDS = {}
 # Felder, die nur mit Leserecht im eigenen Bereich sichtbar sind (nicht über SHARED_READ): Kontaktdaten der Mitglieder
 AREA_FIELDS = {"members": ("birthdate", "email", "phone", "street", "zip", "city", "guardian", "emergency_contact", "payment", "mandate_ref",
                            "fee_type_id", "family", "notes", "work_hours_due"),
                "horses": ("ueln", "owner", "owner_member_id", "notes")}
 # Kontaktdaten: nur mit Schreibrecht im Bereich der Tabelle sichtbar
-WRITE_FIELDS = {"boarding_contracts": ("email", "phone"), "events": ("signup_password",)}
+WRITE_FIELDS = {"events": ("signup_password",)}
 # Tabellen, die überhaupt nur mit Schreibrecht im Bereich lesbar sind
 WRITE_ONLY_TABLES = set()
 # Felder, die nur der Server setzt (beim Speichern über die API verworfen)
@@ -579,8 +579,8 @@ def upload_sniff(data, suffix):
 
 MEDIA_INLINE = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".mp4", ".mov", ".webm"}
 
-# Seiten, die auch im Wartungsmodus erreichbar bleiben (Pflichtangaben, Newsletter-Abmeldung)
-MAINT_OPEN_PAGES = ("impressum", "datenschutz", "newsletter")
+# Seiten, die auch im Wartungsmodus erreichbar bleiben (Pflichtangaben)
+MAINT_OPEN_PAGES = ("impressum", "datenschutz")
 MAINT_GROUP_DESC = "Wartungsmodus: sieht die Webseite trotz Wartung und darf den Modus, Text und Bild ändern"
 _ALL0 = {a: 0 for a in AREAS}
 DEFAULT_GROUPS = [
@@ -589,7 +589,7 @@ DEFAULT_GROUPS = [
     ("Reitlehrer", "Reitlehrerinnen, Reitlehrer und Voltigierwarte", {**_ALL0, "unterricht": 2, "stall": 1, "veranstaltungen": 1, "verein": 1}),
     ("Stall", "Stallteam und Pferdepflege", {**_ALL0, "stall": 2, "unterricht": 1, "veranstaltungen": 1, "verein": 1}),
     ("Turnierteam", "Turniere, Lehrgänge und Helferplanung", {**_ALL0, "veranstaltungen": 2, "unterricht": 1, "medien": 1, "verein": 1}),
-    ("Medien", "Webseite, News, Newsletter und Fotos", {**_ALL0, "medien": 2, "veranstaltungen": 1, "verein": 1}),
+    ("Medien", "Webseite, News und Fotos", {**_ALL0, "medien": 2, "veranstaltungen": 1, "verein": 1}),
     ("Wartung", MAINT_GROUP_DESC, {**_ALL0, "wartung": 2}),
 ]
 
@@ -1310,6 +1310,33 @@ def public_image(path, key):
     return f"/bild/{share_sig(key, name)}/{name}"
 
 
+OFFER_FIELDS = {"name": 80, "tagline": 240, "age": 40, "price": 40, "unit": 40, "badge": 40, "points": 1200, "text": 9000, "image": 300}
+
+
+def clean_offers(raw):
+    """Angebote des Reitunterrichts (JSON-Liste aus dem Hub) Feld für Feld bereinigen; Unbekanntes und Kaputtes fällt weg."""
+    try:
+        items = json.loads(raw or "[]")
+    except ValueError:
+        items = []
+    out = []
+    for it in items if isinstance(items, list) else []:
+        if not isinstance(it, dict):
+            continue
+        c = {k: str(it.get(k) or "").replace(chr(13), "").strip()[:n] for k, n in OFFER_FIELDS.items()}
+        if not c["image"].startswith("/media/"):
+            c["image"] = ""
+        if any(c.values()):
+            out.append(c)
+    return json.dumps(out[:8], ensure_ascii=False)
+
+
+def public_offers(info):
+    """Angebote für die Webseite: bereinigt, Bild aus der Mediathek nur als signierter Link."""
+    key = share_key()
+    return [{**c, "image": public_image(c["image"], key)} for c in json.loads(clean_offers(info.get("site_lessons_cards")))]
+
+
 def public_file(path, key):
     """Wie public_image, aber auch PDF (Ausschreibung, Beitrittsantrag)."""
     name = (path or "").rsplit("/", 1)[-1]
@@ -1946,7 +1973,6 @@ NOTIFY_KINDS = {
     "event_signup": ("Neue Anmeldung zu einem Termin über die Webseite", ("veranstaltungen",)),
     "horse_health": ("Pferde: Impfung, Hufschmied, Wurmkur oder Tierarzt steht an", ("stall",)),
     "event_deadline": ("Veranstaltungen: Nennungsschluss und Termin naht (7 und 1 Tag vorher)", ("veranstaltungen",)),
-    "contract_end": ("Stall: Einstellervertrag endet in 30 Tagen", ("stall",)),
 }
 # Gelten automatisch, solange jemand unter „Mein Profil“ noch nie Benachrichtigungen gespeichert hat
 NOTIFY_DEFAULT = ()
@@ -2588,90 +2614,6 @@ def pf_quota(m):
     return {"used": used, "limit": limit, "warn": limit - used <= MAIL_QUOTA_WARN_FREE}
 
 
-NL_CONFIRM_HOURS = 48   # so lange gilt der Bestätigungslink der Newsletter-Anmeldung
-
-
-def nl_key(conn):
-    """Geheimer Schlüssel für die Abmeldelinks (wird beim ersten Mal erzeugt)."""
-    k = secret_get(conn, "nl_key")
-    if not k:
-        k = secrets.token_hex(32)
-        secret_set(conn, "nl_key", k)
-    return k
-
-
-def nl_token(key, sid):
-    """Abmeldelink-Token: Abonnent-Nummer plus Signatur, nichts davon muss gespeichert werden."""
-    return f"{sid}-" + hmac.new(key.encode(), f"nl-abmelden:{sid}".encode(), hashlib.sha256).hexdigest()[:32]
-
-
-def nl_token_id(token):
-    m = re.fullmatch(r"(\d{1,9})-([0-9a-f]{32})", token or "")
-    if not m:
-        return None
-    with db() as conn:
-        key = nl_key(conn)
-    return int(m.group(1)) if hmac.compare_digest(nl_token(key, int(m.group(1))), token) else None
-
-
-def nl_ids(v):
-    try:
-        x = json.loads(v or "[]")
-    except ValueError:
-        return []
-    return [int(i) for i in x if str(i).isdigit()] if isinstance(x, list) else []
-
-
-def nl_public_groups(conn):
-    return [{"id": r["id"], "name": r["name"] or "", "description": r["description"] or ""} for r in conn.execute(
-        "SELECT id, name, description FROM nl_groups WHERE IFNULL(public, 1)=1 AND IFNULL(active, 1)=1 ORDER BY IFNULL(sort, 0), name")]
-
-
-def nl_pending(token):
-    """Gültige, noch offene Bestätigung zu diesem Link?"""
-    h = hashlib.sha256((token or "").encode()).hexdigest()
-    with db() as conn:
-        return bool(conn.execute("SELECT 1 FROM nl_subscribers WHERE confirm_hash=? AND confirm_expires > ?", (h, time.time())).fetchone())
-
-
-def nl_mail(club, foot, subject, body, link):
-    """Newsletter als Text und HTML (Logo, Absätze, Fuß mit Anschrift und Abmeldelink)."""
-    text = body.rstrip() + f"\n\n--\n{club}\n{foot}\nDu bekommst diesen Newsletter, weil du ihn auf unserer Webseite abonniert hast.\nAbmelden: {link}\n"
-    paras = "".join('<p style="margin:0 0 14px">' + html_esc(p.strip()).replace("\n", "<br>") + "</p>" for p in re.split(r"\n\s*\n", body.strip()) if p.strip())
-    html = ('<div style="background:#f2f0eb;padding:20px 0"><div style="max-width:600px;margin:0 auto;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a">'
-            f'<div style="padding:18px 24px;border-bottom:4px solid #173F3A"><img src="{SIG_URL}logo.png" width="120" height="74" alt="{html_esc(club)}" style="display:block;border:0"></div>'
-            f'<div style="padding:24px;font-size:15px;line-height:23px"><h1 style="font-size:22px;line-height:28px;margin:0 0 16px">{html_esc(subject)}</h1>{paras}</div>'
-            f'<div style="padding:16px 24px;font-size:12px;line-height:18px;color:#777777;border-top:1px solid #eeeeee">{html_esc(foot)}<br>'
-            f'Du bekommst diesen Newsletter, weil du ihn auf unserer Webseite abonniert hast. <a href="{html_esc(link)}" style="color:#173F3A">Newsletter abbestellen</a></div></div></div>')
-    return text, html
-
-
-def nl_recipients(conn, gids):
-    """Aktive Abonnenten der Gruppen (leere Liste = alle aktiven)."""
-    rows = conn.execute("SELECT id, email, groups FROM nl_subscribers WHERE status='aktiv' ORDER BY id").fetchall()
-    return [r for r in rows if not gids or set(nl_ids(r["groups"])) & set(gids)]
-
-
-def nl_send_issue(iid, user, base):
-    """Ausgabe im Hintergrund an jeden Empfänger einzeln, mit persönlichem Abmeldelink (auch als List-Unsubscribe für Mailprogramme)."""
-    with db() as conn:
-        it = conn.execute("SELECT * FROM nl_issues WHERE id=?", (iid,)).fetchone()
-        subs = nl_recipients(conn, nl_ids(it["groups"]))
-        key, club, foot = nl_key(conn), get_setting(conn, "club_name") or "RSC Frya Fresena", letter_text(conn, "footer")
-    cfg, ok, failed = smtp_config(), 0, 0
-    for r in subs:
-        link = f"{base}/newsletter/abmelden/{nl_token(key, r['id'])}"
-        text, html = nl_mail(club, foot, it["subject"], it["body"], link)
-        err = send_mail(cfg, r["email"], it["subject"], text, footer=False, html=html,
-                        headers={"List-Unsubscribe": f"<{link}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"})
-        ok, failed = (ok, failed + 1) if err else (ok + 1, failed)
-        time.sleep(1)   # Mailserver schonen (Versandgrenzen der Anbieter)
-    with db() as conn:
-        conn.execute("UPDATE nl_issues SET status='gesendet', sent_at=?, sent_count=?, failed=? WHERE id=?", (datetime.now().isoformat(timespec="seconds"), ok, failed, iid))
-        audit(conn, user, "Newsletter verschickt", "nl_issues", iid, it["subject"][:100], {"Empfänger": ["", f"{ok} von {len(subs)}"]})
-    send_push_async([user["id"]], "Newsletter verschickt", f"{it['subject'][:60]}: {ok} von {len(subs)} raus" + (f", {failed} fehlgeschlagen" if failed else ""), "/hub#/newsletter", "nl-done")
-
-
 PF_BULK_MAX = 200   # höchstens so viele Empfänger beim Einzelversand (Verteiler)
 
 
@@ -2966,8 +2908,6 @@ def notify_tick():
             latest[(r["horse_id"], r["kind"])] = r["id"]
         current = set(latest.values())
         events = conn.execute("SELECT * FROM events WHERE IFNULL(date,'') >= ?", (today.isoformat(),)).fetchall()
-        contracts = conn.execute("SELECT c.*, p.name AS horse FROM boarding_contracts c LEFT JOIN horses p ON p.id = c.horse_id "
-                                 "WHERE IFNULL(c.end,'') != '' AND c.status='Aktiv'").fetchall()
     for r in health:
         if r["id"] not in current:
             continue
@@ -2990,15 +2930,6 @@ def notify_tick():
             if d in (7, 1):
                 notify("event_deadline", f"{e['title']}: {label} in {d} Tag{'en' if d > 1 else ''}",
                        f"{label} für „{e['title']}“ ist am {fmt_day(v)}.", once_key=f"event:{e['id']}:{field}:{v}:{d}")
-    for c in contracts:
-        try:
-            d = (date.fromisoformat(c["end"]) - today).days
-        except ValueError:
-            continue
-        if d == 30:
-            notify("contract_end", f"Einstellervertrag {c['horse'] or c['boarder'] or ''} endet in 30 Tagen",
-                   f"Der Einstellervertrag für {c['horse'] or '(ohne Pferd)'} ({c['boarder'] or 'ohne Name'}) endet am {fmt_day(c['end'])}.",
-                   once_key=f"contract:{c['id']}:{c['end']}")
 
 
 def notify_loop():
@@ -3784,37 +3715,11 @@ class Handler(BaseHTTPRequestHandler):
             if not reset_rate_ok("pow", self.client_ip()):
                 return self.send_json({"error": "Zu viele Anfragen"}, 429)
             return self.send_json(pow_new())
-        if head == "newsletter":   # Newsletter ohne Konto: anmelden (Double-Opt-In), bestätigen, abmelden
-            q = parse_qs(urlparse(self.path).query)
-            arg = lambda k, n: (q.get(k) or [""])[0][:n]
-            if len(p) == 1 and method == "GET":
-                with db() as conn:
-                    groups = nl_public_groups(conn)
-                return self.send_site("newsletter", nl={"mode": "form", "sent": arg("gesendet", 20), "email": arg("email", 150), "groups": groups})
-            if len(p) == 1 and method == "POST":
-                if self.maint_blocks():
-                    with contextlib.suppress(PayloadTooLarge):
-                        self.read_body(20000)
-                    return self.redirect("/newsletter")
-                return self.public_newsletter()
-            if len(p) == 3 and p[1] == "bestaetigen":
-                if method == "POST":
-                    return self.public_newsletter_confirm(p[2])
-                return self.send_site("newsletter", nl={"mode": "confirm", "token": p[2][:80], "valid": nl_pending(p[2])})
-            if len(p) == 3 and p[1] == "abmelden":
-                sid = nl_token_id(p[2])
-                if method == "POST":   # Knopf auf der Seite oder Ein-Klick-Abmeldung aus dem Mailprogramm (RFC 8058)
-                    with contextlib.suppress(PayloadTooLarge):
-                        self.read_body(2000)
-                    if sid:
-                        with db() as conn:
-                            n = conn.execute("UPDATE nl_subscribers SET status='abgemeldet', unsubscribed_at=?, confirm_hash=NULL WHERE id=? AND status!='abgemeldet'",
-                                             (datetime.now().isoformat(timespec="seconds"), sid)).rowcount
-                            if n:
-                                audit(conn, "Webseite", "Newsletter abgemeldet", "nl_subscribers", sid, "")
-                    return self.redirect("/newsletter?gesendet=abgemeldet")
-                return self.send_site("newsletter", nl={"mode": "unsub", "token": p[2][:80], "valid": bool(sid)})
-            return self.send_site("404", 404)
+        if head == "newsletter":   # Newsletter eingestellt (1.9): alte Links aus Mails zeigen einen Hinweis, nichts wird mehr angenommen
+            if method == "POST":
+                with contextlib.suppress(PayloadTooLarge):
+                    self.read_body(20000)
+            return self.send_site("newsletter", 410)
         if head in ("kontakt", "termine") and method == "POST" and self.maint_blocks():
             try:   # Wartungsmodus: Formulare der Webseite nehmen nichts an
                 self.read_body(20000)
@@ -3948,6 +3853,7 @@ class Handler(BaseHTTPRequestHandler):
                 "events": public_events() if slug in ("", "termine") else [],
                 "trial": public_trial() if slug == "kontakt" else {}, "event": event,
                 "documents": public_documents() if slug in ("downloads", "mitgliedschaft") else [],
+                "offers": public_offers(info) if slug in ("", "reitunterricht") else [],
                 "membership_form": public_file(info.get("site_membership_form"), share_key()) if slug == "mitgliedschaft" else ""}
         if slug == "links":
             with db() as conn:
@@ -4265,66 +4171,6 @@ class Handler(BaseHTTPRequestHandler):
         notify_async("trial_signup", f"Probereiten: {name} ({offer}, {sdate[8:]}.{sdate[5:7]}.)", text + "\n\nIm Hub unter Unterricht > Probereiten.")
         return "termin"
 
-    # -- Newsletter: Anmeldung mit Double-Opt-In. Gleiche Antwort, ob die Adresse schon bekannt ist oder nicht (keine Auskunft).
-    # Gruppen ändern sich erst nach der Bestätigung, so kann niemand fremde Abos verstellen. Begrenzung pro IP und pro Adresse.
-    def public_newsletter(self):
-        back = lambda res: self.redirect(f"/newsletter?gesendet={res}#anmelden")
-        try:
-            raw = self.read_body(20000).decode("utf-8")
-        except (PayloadTooLarge, UnicodeDecodeError):
-            return back("fehler")
-        q = parse_qs(raw)
-        f = {k: (v[0] or "").strip() for k, v in q.items()}
-        if f.get("website"):
-            return back("ok")
-        if not pow_ok(f.get("pow")):
-            return back("mensch")
-        email, name = f.get("email", "")[:150], re.sub(r"[\x00-\x1f<>]", "", f.get("name", ""))[:80]
-        if f.get("consent") != "1" or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-            return back("fehler")
-        if not reset_rate_ok("ip", "newsletter:" + self.client_ip()) or not reset_rate_ok("user", "newsletter:" + email.lower()):
-            return back("ok")   # zu viele Versuche: still, damit niemand fremde Postfächer zumüllt
-        with db() as conn:
-            pub = {g["id"] for g in nl_public_groups(conn)}
-            chosen = sorted({int(x) for x in q.get("gruppe", []) if str(x).isdigit() and int(x) in pub})
-            if pub and not chosen:
-                return back("gruppe")
-            token = secrets.token_urlsafe(24)
-            h, exp, now = hashlib.sha256(token.encode()).hexdigest(), time.time() + NL_CONFIRM_HOURS * 3600, datetime.now().isoformat(timespec="seconds")
-            row = conn.execute("SELECT id FROM nl_subscribers WHERE email=?", (email,)).fetchone()
-            if row:
-                conn.execute("UPDATE nl_subscribers SET pending_groups=?, confirm_hash=?, confirm_expires=?, name=COALESCE(NULLIF(?, ''), name) WHERE id=?",
-                             (json.dumps(chosen), h, exp, name, row["id"]))
-            else:
-                conn.execute("INSERT INTO nl_subscribers (email, name, status, groups, pending_groups, confirm_hash, confirm_expires, source, created) "
-                             "VALUES (?, ?, 'offen', '[]', ?, ?, ?, 'Webseite', ?)", (email, name, json.dumps(chosen), h, exp, now))
-            club = get_setting(conn, "club_name") or "RSC Frya Fresena"
-        link = f"{self.base_url()}/newsletter/bestaetigen/{token}"
-        cfg = smtp_config()
-        if cfg["smtp_host"]:
-            text = (f"Hallo{(' ' + name) if name else ''},\n\nbitte bestätige deine Anmeldung zum Newsletter der {club}:\n{link}\n\n"
-                    f"Der Link gilt {NL_CONFIRM_HOURS} Stunden. Wenn du dich nicht angemeldet hast, ignoriere diese E-Mail einfach, dann passiert nichts.\n\nViele Grüße\n{club}")
-            threading.Thread(target=send_mail, args=(cfg, email, f"Bitte bestätige deine Anmeldung zum Newsletter der {club}", text), kwargs={"footer": False}, daemon=True).start()
-        return back("ok")
-
-    def public_newsletter_confirm(self, token):
-        with contextlib.suppress(PayloadTooLarge):
-            self.read_body(2000)
-        h = hashlib.sha256((token or "").encode()).hexdigest()
-        with db() as conn:
-            r = conn.execute("SELECT * FROM nl_subscribers WHERE confirm_hash=? AND confirm_expires > ?", (h, time.time())).fetchone()
-            if not r:
-                return self.redirect("/newsletter?gesendet=abgelaufen")
-            groups = sorted(set(nl_ids(r["pending_groups"])) | (set(nl_ids(r["groups"])) if r["status"] == "aktiv" else set()))
-            now = datetime.now().isoformat(timespec="seconds")
-            conn.execute("UPDATE nl_subscribers SET status='aktiv', groups=?, pending_groups='[]', confirm_hash=NULL, confirm_expires=NULL, consent_at=?, consent_text=?, "
-                         "unsubscribed_at=NULL WHERE id=?", (json.dumps(groups), now, website.NL_CONSENT, r["id"]))
-            audit(conn, "Webseite", "Newsletter bestätigt", "nl_subscribers", r["id"], "")
-        return self.redirect("/newsletter?gesendet=bestaetigt")
-
-
-
-
     # -- API --------------------------------------------------------------
     def deny(self, msg="Dafür fehlen dir die Rechte."):
         return self.send_json({"error": msg}, 403)
@@ -4524,8 +4370,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.api_maintenance(method, p[1:], user, can)
             if name == "website":
                 return self.api_website(method, p[1:], user, can)
-            if name == "newsletter":
-                return self.api_newsletter(method, p[1:], user, can)
             if name == "notify":
                 return self.api_notify(method, p[1:], user)
             if name == "migrate":
@@ -5740,119 +5584,6 @@ class Handler(BaseHTTPRequestHandler):
             audit(conn, user, "geändert", "settings", None, f"Webseite Bild {website.IMAGE_SLOTS[slot][0]}", {"Änderung": ["", action]})
         return done()
 
-    def api_newsletter(self, method, p, user, can):
-        """Hub > Newsletter (Bereich Medien: Lesen 1, Ändern und Senden 2): Abonnenten, Ausgaben; Gruppen über die generische Tabelle nl_groups."""
-        if not can("medien", 1):
-            return self.deny()
-        if method != "GET" and not can("medien", 2):
-            return self.deny("Für den Newsletter braucht es Bearbeiten im Bereich Medien.")
-        what = p[0] if p else ""
-        rid = int(p[1]) if len(p) > 1 and p[1].isdigit() else None
-        act = p[2] if len(p) > 2 else ""
-        now = datetime.now().isoformat(timespec="seconds")
-        email_ok = lambda v: re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v or "")
-        if method == "GET" and not p:
-            with db() as conn:
-                subs = conn.execute("SELECT * FROM nl_subscribers ORDER BY created DESC, id DESC").fetchall()
-                issues = conn.execute("SELECT * FROM nl_issues ORDER BY id DESC").fetchall()
-                groups = [row_dict(r) for r in conn.execute("SELECT * FROM nl_groups ORDER BY IFNULL(sort, 0), name")]
-            return self.send_json({
-                "subscribers": [{"id": r["id"], "email": r["email"], "name": r["name"] or "", "status": r["status"], "groups": nl_ids(r["groups"]),
-                                 "consent_at": r["consent_at"] or "", "source": r["source"] or "", "created": r["created"] or "", "unsubscribed_at": r["unsubscribed_at"] or ""} for r in subs],
-                "issues": [{"id": r["id"], "subject": r["subject"] or "", "body": r["body"] or "", "groups": nl_ids(r["groups"]), "status": r["status"],
-                            "created": r["created"] or "", "sent_at": r["sent_at"] or "", "sent_count": r["sent_count"] or 0, "failed": r["failed"] or 0} for r in issues],
-                "groups": groups, "link_ok": bool(SITE_URL)})
-        data = self.read_json() if method in ("POST", "PUT") else {}
-        with db() as conn:
-            all_groups = {r["id"] for r in conn.execute("SELECT id FROM nl_groups")}
-            gl = lambda v: sorted({int(x) for x in (v if isinstance(v, list) else []) if str(x).isdigit() and int(x) in all_groups})
-            if what == "subscribers":
-                if method == "POST" and rid is None:   # von Hand eintragen, nur mit bestätigter Einwilligung
-                    email = str(data.get("email") or "").strip()[:150]
-                    if not email_ok(email):
-                        return self.send_json({"error": "Bitte eine gültige E-Mail-Adresse eintragen."}, 400)
-                    if not data.get("consent"):
-                        return self.send_json({"error": "Bitte bestätigen, dass die Person in den Newsletter eingewilligt hat."}, 400)
-                    note = re.sub(r"\s+", " ", str(data.get("note") or "")).strip()[:300]
-                    who = user.get("display_name") or user.get("username")
-                    ctext = f"Im Hub eingetragen von {who}" + (f": {note}" if note else "")
-                    row = conn.execute("SELECT id, groups, status FROM nl_subscribers WHERE email=?", (email,)).fetchone()
-                    g = gl(data.get("groups"))
-                    if row:
-                        g = sorted(set(g) | (set(nl_ids(row["groups"])) if row["status"] == "aktiv" else set()))
-                        conn.execute("UPDATE nl_subscribers SET status='aktiv', groups=?, name=COALESCE(NULLIF(?, ''), name), consent_at=?, consent_text=?, unsubscribed_at=NULL WHERE id=?",
-                                     (json.dumps(g), str(data.get("name") or "")[:80], now, ctext, row["id"]))
-                        sid = row["id"]
-                    else:
-                        sid = conn.execute("INSERT INTO nl_subscribers (email, name, status, groups, consent_at, consent_text, source, created) VALUES (?, ?, 'aktiv', ?, ?, ?, 'Hub', ?)",
-                                           (email, str(data.get("name") or "")[:80], json.dumps(g), now, ctext, now)).lastrowid
-                    audit(conn, user, "Newsletter eingetragen", "nl_subscribers", sid, email)
-                    return self.send_json({"ok": True, "id": sid})
-                r = conn.execute("SELECT * FROM nl_subscribers WHERE id=?", (rid,)).fetchone() if rid else None
-                if not r:
-                    return self.send_json({"error": "Abonnent nicht gefunden."}, 404)
-                if method == "PUT":
-                    conn.execute("UPDATE nl_subscribers SET groups=?, name=? WHERE id=?", (json.dumps(gl(data.get("groups"))), str(data.get("name") or "")[:80], rid))
-                    audit(conn, user, "geändert", "nl_subscribers", rid, r["email"])
-                    return self.send_json({"ok": True})
-                if method == "POST" and act == "unsubscribe":
-                    conn.execute("UPDATE nl_subscribers SET status='abgemeldet', unsubscribed_at=?, confirm_hash=NULL WHERE id=?", (now, rid))
-                    audit(conn, user, "Newsletter abgemeldet", "nl_subscribers", rid, r["email"])
-                    return self.send_json({"ok": True})
-                if method == "DELETE":   # Daten auf Wunsch ganz löschen
-                    conn.execute("DELETE FROM nl_subscribers WHERE id=?", (rid,))
-                    audit(conn, user, "gelöscht", "nl_subscribers", rid, r["email"])
-                    return self.send_json({"ok": True})
-            if what == "issues":
-                subject, body = str(data.get("subject") or "").strip()[:200], str(data.get("body") or "").replace("\r", "")[:50000]
-                if method == "POST" and rid is None:
-                    if not subject:
-                        return self.send_json({"error": "Bitte einen Betreff eintragen."}, 400)
-                    iid = conn.execute("INSERT INTO nl_issues (subject, body, groups, status, created, created_by) VALUES (?, ?, ?, 'entwurf', ?, ?)",
-                                       (subject, body, json.dumps(gl(data.get("groups"))), now, user["id"])).lastrowid
-                    return self.send_json({"ok": True, "id": iid})
-                it = conn.execute("SELECT * FROM nl_issues WHERE id=?", (rid,)).fetchone() if rid else None
-                if not it:
-                    return self.send_json({"error": "Newsletter nicht gefunden."}, 404)
-                draft = it["status"] == "entwurf"
-                if method == "PUT":
-                    if not draft:
-                        return self.send_json({"error": "Verschickte Newsletter lassen sich nicht mehr ändern."}, 400)
-                    if not subject:
-                        return self.send_json({"error": "Bitte einen Betreff eintragen."}, 400)
-                    conn.execute("UPDATE nl_issues SET subject=?, body=?, groups=? WHERE id=?", (subject, body, json.dumps(gl(data.get("groups"))), rid))
-                    return self.send_json({"ok": True, "id": rid})
-                if method == "DELETE":
-                    if not draft:
-                        return self.send_json({"error": "Verschickte Newsletter bleiben als Nachweis gespeichert."}, 400)
-                    conn.execute("DELETE FROM nl_issues WHERE id=?", (rid,))
-                    return self.send_json({"ok": True})
-                if method == "POST" and act in ("test", "send"):
-                    if not (it["subject"] or "").strip() or not (it["body"] or "").strip():
-                        return self.send_json({"error": "Bitte Betreff und Text eintragen und speichern."}, 400)
-                    cfg = smtp_config()
-                    if not cfg["smtp_host"]:
-                        return self.send_json({"error": "E-Mail-Versand ist nicht eingerichtet (Einstellungen)."}, 400)
-                    base = self.base_url()
-                    if act == "test":
-                        to = account_email(conn, conn.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone())
-                        if not to:
-                            return self.send_json({"error": "In deinem Profil fehlt eine E-Mail-Adresse für den Test."}, 400)
-                        text, html = nl_mail(get_setting(conn, "club_name") or "RSC Frya Fresena", letter_text(conn, "footer"), it["subject"], it["body"], base + "/newsletter")
-                        err = send_mail(cfg, to, "[Test] " + it["subject"], text, footer=False, html=html)
-                        return self.send_json({"error": f"Test fehlgeschlagen: {err}"}, 400) if err else self.send_json({"ok": True, "to": to})
-                    if not draft:
-                        return self.send_json({"error": "Dieser Newsletter wurde schon verschickt."}, 400)
-                    n = len(nl_recipients(conn, nl_ids(it["groups"])))
-                    if not n:
-                        return self.send_json({"error": "In den gewählten Gruppen gibt es keine aktiven Abonnenten."}, 400)
-                    conn.execute("UPDATE nl_issues SET status='läuft' WHERE id=?", (rid,))
-                    audit(conn, user, "Newsletter gestartet", "nl_issues", rid, it["subject"][:100], {"Empfänger": ["", str(n)]})
-                    threading.Thread(target=nl_send_issue, args=(rid, dict(user), base), daemon=True).start()
-                    return self.send_json({"ok": True, "count": n})
-        return self.send_json({"error": "Nicht gefunden"}, 404)
-
-
     def api_website(self, method, p, user, can):
         if not can("medien", 1):
             return self.deny()
@@ -5861,7 +5592,9 @@ class Handler(BaseHTTPRequestHandler):
         text_keys = [k for k in DEFAULT_SETTINGS if k.startswith("site_")]
         if not p and method == "PUT":
             data = self.read_json()
-            texts = {k: str(v)[:40000 if k in ("site_impressum", "site_datenschutz") else 5000] for k, v in (data.get("texts") or {}).items() if k in text_keys}
+            texts = {k: str(v)[:40000 if k in ("site_impressum", "site_datenschutz", "site_lessons_cards") else 8000] for k, v in (data.get("texts") or {}).items() if k in text_keys}
+            if "site_lessons_cards" in texts:
+                texts["site_lessons_cards"] = clean_offers(texts["site_lessons_cards"])
             with db() as conn:
                 old = {k: get_setting(conn, k) for k in texts}
                 changes = {k: [audit_short(old[k]), audit_short(v)] for k, v in texts.items() if (old[k] or "") != v}
@@ -6017,7 +5750,6 @@ class Handler(BaseHTTPRequestHandler):
                     "WHERE x.horse_id=h.horse_id AND x.kind=h.kind ORDER BY x.date DESC, x.id DESC LIMIT 1) ORDER BY h.next_due", (soon,))
                 res["counts"]["horses"] = conn.execute("SELECT COUNT(*) FROM horses WHERE active=1").fetchone()[0]
                 res["counts"]["school_horses"] = conn.execute("SELECT COUNT(*) FROM horses WHERE active=1 AND kind='Schulpferd'").fetchone()[0]
-                res["counts"]["boxes_free"] = conn.execute("SELECT COUNT(*) FROM boxes WHERE active=1 AND horse_id IS NULL").fetchone()[0]
             if lv("mitglieder") >= 1:
                 res["counts"]["members"] = conn.execute("SELECT COUNT(*) FROM members WHERE status IN ('Aktiv', 'Probezeit')").fetchone()[0]
                 res["counts"]["waiting"] = conn.execute("SELECT COUNT(*) FROM members WHERE status='Warteliste'").fetchone()[0]

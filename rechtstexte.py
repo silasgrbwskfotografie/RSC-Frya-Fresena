@@ -99,12 +99,6 @@ Wählst du beim Anliegen Probestunde einen freien Termin, bist du direkt angemel
 
 Unsere E-Mail-Adressen und den Versand von Bestätigungen betreibt [E-Mail-Anbieter, Anschrift], Serverstandort [Land]. Dabei verarbeitet der Anbieter Absender, Empfänger und Inhalt der E-Mails. Mit dem Anbieter besteht ein Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO.
 
-## Newsletter
-
-Auf unserer Webseite kannst du unseren Newsletter abonnieren und dabei Themen auswählen. Dafür verarbeiten wir deine E-Mail-Adresse, freiwillig deinen Namen, die gewählten Themen sowie Zeitpunkt und Wortlaut deiner Einwilligung. Die Anmeldung wird erst wirksam, wenn du den Link in unserer Bestätigungsmail anklickst (Double-Opt-In). Ohne Bestätigung löschen wir die Angaben nach spätestens 30 Tagen.
-
-Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du kannst sie jederzeit über den Link in jeder Ausgabe oder per E-Mail an uns widerrufen. Wir verschicken den Newsletter selbst über unser E-Mail-Postfach und messen nicht, ob oder wann du ihn öffnest oder auf Links klickst. Nach der Abmeldung speichern wir die Adresse mit Zeitpunkt der Anmeldung und Abmeldung bis zu drei Jahre, um nachweisen zu können, dass wir nur mit Einwilligung geschrieben haben (Art. 6 Abs. 1 lit. f DSGVO); auf Wunsch löschen wir sie früher.
-
 ## Schulpferde, Termine und Fotos auf der Webseite
 
 Auf der Webseite zeigen wir unsere Schulpferde, Termine und Berichte aus dem Vereinsleben. Fotos, auf denen Personen erkennbar sind, veröffentlichen wir nur mit deren Einwilligung bzw. bei Minderjährigen mit Einwilligung der Erziehungsberechtigten (Art. 6 Abs. 1 lit. a DSGVO), die jederzeit widerrufen werden kann. Im öffentlichen Hallenplan stehen nur Zeiten und die Art der Belegung, keine Namen.
@@ -138,4 +132,5 @@ OLD_LEGAL_DATENSCHUTZ = {
     "5eb60a1437e35a5a93416ff8e0bbd78b6be1f47c600e693c03bd29f878f5af5b",   # 1.0 bis 1.2
     "77b77003d1890c31c834917ae8c02e3b43f5c883c8b3d877ee225ed675cfe766",   # 1.3 bis 1.4
     "861ae2d9fcf9f04d1222619b804fd1978eee30ef9b363e1cc87c63a9ca566da0",   # 1.5 bis 1.6
+    "f06493475e62c65831b41c2e2fd32d743104f3f18b4c0208dcd5ad023a4bab85",   # 1.7 bis 1.8
 }

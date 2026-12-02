@@ -75,7 +75,7 @@ App.pages.wartung = async (view) => {
     <div class="card" style="margin-top:16px"><h2>Wer sieht was?</h2>
       <ul class="checklist plain">
         <li><b>Besucher</b> sehen auf allen Seiten nur die Wartungsseite. Das Kontaktformular nimmt nichts an.</li>
-        <li><b>Erreichbar bleiben</b>: Impressum, Datenschutz, An- und Abmeldung beim Newsletter und der ganze Hub.</li>
+        <li><b>Erreichbar bleiben</b>: Impressum, Datenschutz und der ganze Hub.</li>
         <li><b>Angemeldet mit Recht „Wartung“</b> (Lesen) sieht die Webseite normal, mit einem Hinweis oben. Mit „Bearbeiten“ auch schalten und Text und Bild ändern. Admins dürfen immer.</li>
         <li>Dafür gibt es die Gruppe <b>„Wartung“</b>${App.me.is_admin ? ' unter <a href="#/groups">Gruppen &amp; Rechte</a>. Personen zuordnen unter <a href="#/accounts">Konten</a>' : ''}.</li>
       </ul></div>

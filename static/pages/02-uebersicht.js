@@ -63,7 +63,7 @@ App.pages.dashboard = async (view) => {
     club: { t: 'Verein in Zahlen', w: 1, ok: () => Object.keys(c).length > 0, body: () => rows([
       c.members !== undefined ? ['Mitglieder (aktiv)', c.members] : null, c.waiting !== undefined ? ['Warteliste', c.waiting] : null,
       c.horses !== undefined ? ['Pferde im Stall', c.horses] : null, c.school_horses !== undefined ? ['davon Schulpferde', c.school_horses] : null,
-      c.boxes_free !== undefined ? ['Freie Boxen', c.boxes_free] : null, c.lessons !== undefined ? ['Aktive Stunden und Kurse', c.lessons] : null].filter(Boolean)) },
+      c.lessons !== undefined ? ['Aktive Stunden und Kurse', c.lessons] : null].filter(Boolean)) },
     calendar: { t: `Diese Woche <span>${fmtDate(monday)} bis ${fmtDate(week[6])}</span>`, name: 'Wochenkalender', w: 2, cls: 'dash-cal',
       link: ['#/events', 'Termine'], body: () =>
       `<div class="dash-agenda">${week.map((d, i) => `<div class="ad${d === today ? ' today' : ''}"><div class="ad-d">${WDS[i]} ${d.slice(8, 10)}.${d === today ? ' heute' : ''}</div>${agendaItems(d)}</div>`).join('')}</div>` },
@@ -74,10 +74,6 @@ App.pages.dashboard = async (view) => {
       later: async el => { const boxes = [...(can('postfach') ? [['info', 'Vereinspostfach']] : []), ...(me.mail_boxes || []).map(b => [b.key, b.address])];
         const res = await Promise.all(boxes.map(([k, l]) => api('postfach/status' + (k === 'info' ? '' : '?box=' + k)).then(r => [l, Number(r.unseen) || 0]).catch(() => [l, '?'])));
         el.innerHTML = num(res.reduce((n, [, v]) => n + (Number(v) || 0), 0), 'ungelesen') + rows(res.map(([l, v]) => [esc(l), v])); } },
-    newsletter: { t: 'Newsletter', w: 1, ok: () => medien, link: ['#/newsletter', 'Newsletter'], body: () => `<div data-fill>${loading}</div>`,
-      later: async el => { const d = await api('newsletter'); const act = d.subscribers.filter(x => x.status === 'aktiv').length, last = d.issues.find(i => i.status === 'gesendet');
-        el.innerHTML = num(act, 'aktive Abonnenten') + rows([['Unbestätigt', d.subscribers.filter(x => x.status === 'offen').length], ['Entwürfe', d.issues.filter(i => i.status === 'entwurf').length]])
-          + (last ? `<p class="muted small" style="margin:8px 0 0">Zuletzt: ${esc(last.subject)} (${fmtDate((last.sent_at || '').slice(0, 10))}, ${last.sent_count} erreicht)</p>` : ''); } },
     quick: { t: 'Schnellzugriff', w: 1, body: () => `<div class="dash-quick">${tabChoices().filter(x => x.page !== 'dashboard').slice(0, 12).map(x => `<a href="${x.href}">${tabIcon(x.icon)}<span>${esc(x.full)}</span></a>`).join('')}</div>` },
   };
   Object.values(W).forEach(x => { x.name = x.name || x.t; });
@@ -87,7 +83,6 @@ App.pages.dashboard = async (view) => {
   const kpis = [
     c.members !== undefined ? ['Mitglieder', c.members, '#/members'] : null,
     c.horses !== undefined ? ['Pferde', c.horses, '#/horses'] : null,
-    c.boxes_free !== undefined ? ['Freie Boxen', c.boxes_free, '#/boxes'] : null,
     unterricht ? ['Stunden heute', (dash.lessons_today || []).length, '#/lessons'] : null,
     dash.fees_open ? ['Beiträge überfällig', dash.fees_open.overdue, '#/fees', dash.fees_open.overdue ? 'hot' : ''] : null,
     nextEv ? ['Nächster Termin', inDays(days), `#/events/${nextEv.id}`] : null,

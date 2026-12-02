@@ -101,7 +101,9 @@ check(server.fee_plan(members, fts, set()) == [(1, 120.0), (2, 200.0), (5, 120.0
 check(server.fee_plan(members, fts, {1, 2}) == [(5, 120.0)], "Beiträge nichts doppelt")
 
 # Ausgebaut (1.8): Hallenbelegung und Finanz-Buchungen, Daten bleiben in der Datenbank
-check({"transactions", "arena_bookings"} <= set(server.TABLES) and server.RETIRED_TABLES == {"transactions", "arena_bookings"}, "Ausgebaute Tabellen bleiben, API gesperrt")
+_retired = {"transactions", "arena_bookings", "boxes", "boarding_contracts", "nl_groups"}
+check(_retired <= set(server.TABLES) and server.RETIRED_TABLES == _retired, "Ausgebaute Tabellen bleiben, API gesperrt")
+check("## Newsletter" not in server.LEGAL_DATENSCHUTZ and "boarding_contracts" not in server.TABLE_AREAS_ANY, "Newsletter und Einsteller ausgebaut")
 check("hallenplan" not in website.PAGES and website.REDIRECTS.get("hallenplan") == "/termine", "Hallenplan leitet auf Termine")
 
 # Probereiten: ohne Einstellung zwei Vorschläge ohne Zeiten (keine Termine), Voltigieren nur mit Schalter, gesperrte Tage fallen weg
@@ -151,7 +153,9 @@ check(wp == d64("DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27m
 # Webseite: jede Seite mit leeren Daten bauen, ohne externe Quellen
 data = {"info": server.public_info(), "site": server.public_site(), "base": "https://example.org", "nav": server.public_nav(),
         "articles": [], "horses": [], "fees": [], "events": [], "membership_form": ""}
-check("data-pow" in website.render("kontakt", data) and "data-pow" in website.render("newsletter", data), "Formulare mit Mensch-Abfrage")
+check("data-pow" in website.render("kontakt", data), "Formulare mit Mensch-Abfrage")
+_nl = website.render("newsletter", data)
+check("gibt es nicht mehr" in _nl and "<form" not in _nl.split("<main", 1)[-1] and "noindex" in _nl, "Newsletter-Seite nur noch Hinweis")
 check("Ich bin ein Mensch" in website.render("kontakt", data, "mensch"), "Hinweis Mensch-Abfrage")
 check(hashlib.sha256(server.LEGAL_DATENSCHUTZ.encode()).hexdigest() not in server.OLD_LEGAL_DATENSCHUTZ, "Datenschutz aktuell nicht als alt markiert")
 for slug in website.PAGES:
@@ -161,6 +165,24 @@ for slug in website.PAGES:
 pick = next(v for v, short, _, _ in website.CONTACT_TOPICS if short == "probestunde")
 check(f'value="{website.e(pick)}" checked' in website.render("kontakt", {**data, "preselect": "probestunde"}), "Kontaktformular Vorauswahl")
 check(website.CONTACT_TOPICS and [t[0] for t in website.CONTACT_TOPICS] == list(server.CONTACT_TOPICS), "Anliegen in server.py und website.py gleich")
+
+# 1.10: Vereinstexte, Langtext-Format, Angebotskarten
+r = website.rich("Erster Absatz\n\n## Titel\nText <b>\n- Schritt: im Schritt\n- zwei\n\n> Zitat")
+check(r == '<p>Erster Absatz</p><h3>Titel</h3><p>Text &lt;b&gt;</p><ul class="checks"><li><b>Schritt:</b> im Schritt</li><li>zwei</li></ul>'
+      '<blockquote class="pull"><p>Zitat</p></blockquote>', "Langtext-Format (Absatz, Überschrift, Liste, Zitat, kein HTML)")
+check(website.intro_part("A\n\nB\n\n## C\n\nD") == "A\n\nB", "Über uns auf der Startseite nur bis zur ersten Zwischenüberschrift")
+off = json.loads(server.clean_offers(json.dumps([{"name": "X" * 200, "image": "javascript:alert(1)", "fremd": "weg"}, "kaputt", {}])))
+check(len(off) == 1 and len(off[0]["name"]) == 80 and off[0]["image"] == "" and "fremd" not in off[0], "Angebote: bereinigt, gekürzt, Bild nur aus der Mediathek")
+check(server.clean_offers("kein json") == "[]", "Angebote: kaputtes JSON wird leere Liste")
+std = json.loads(server.DEFAULT_SETTINGS["site_lessons_cards"])
+check([o["name"] for o in std] == ["Ponyzwerge", "Ponyhelden", "Ponyprofis", "Pferde-Akademie"], "Standardangebote aus den Vereinsdokumenten")
+check(not any(website.re.search("[–—]", str(v)) for k, v in server.DEFAULT_SETTINGS.items() if k.startswith("site_") and k not in ("site_impressum", "site_datenschutz")),
+      "Standardtexte ohne Gedankenstriche")
+html = website.render("reitunterricht", {**data, "offers": json.loads(server.clean_offers(server.DEFAULT_SETTINGS["site_lessons_cards"]))})
+check(html.count('class="pcard') == 4 and 'id="angebot-ponyhelden"' in html and 'href="/reitunterricht#angebot-ponyhelden"' in html
+      and html.count('class="area ') == 5 and "Pony-Starter" in html, "Reitunterricht: 4 Karten, Details mit Anker, 5 Bereiche, Preistabelle")
+check('id="angebot-pferde-akademie"' not in html and "Platzhalter: Beschreibung Pferde-Akademie" in html, "Angebot ohne Text: nur Karte, fehlende Beschreibung gelb markiert")
+check("einstellplatz" not in website.render("anlage", data).lower().replace("einstellplätze", ""), "Anlage ohne Knopf Einstellplatz")
 
 # Dokumente: nur öffentliche mit vorhandener Datei auf der Webseite, signierte Links, Office als Download
 server.MEDIA.mkdir(parents=True, exist_ok=True)

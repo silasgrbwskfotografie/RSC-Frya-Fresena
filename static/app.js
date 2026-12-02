@@ -43,7 +43,7 @@ async function load(table, force = false) {
 function invalidate(...tables) { tables.forEach(t => delete App.cache[t]); }
 async function loadAll(...tables) { return Promise.all(tables.map(t => load(t))); }
 
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.10';
 async function checkVersion() {
   try {
     const info = await api('');
@@ -57,9 +57,9 @@ async function checkVersion() {
 /* ---------- Rechte ---------- */
 // Seiten, die mehrere Bereiche verwalten dürfen, stehen mit 'a|b' (wie TABLE_AREAS_ANY im Server)
 const PAGE_AREA = {
-  newsletter: 'medien', media: 'medien', website: 'medien', news: 'medien',
+  media: 'medien', website: 'medien', news: 'medien',
   members: 'mitglieder', fees: 'mitglieder|finanzen', duties: 'mitglieder|stall|veranstaltungen', contacts: 'mitglieder|verein|unterricht|stall',
-  horses: 'stall', boxes: 'stall', boarding: 'stall|finanzen',
+  horses: 'stall',
   lessons: 'unterricht', trial: 'unterricht|mitglieder', events: 'veranstaltungen',
   documents: 'verein|mitglieder|finanzen|unterricht|stall|veranstaltungen|medien',
   accounts: 'admin', groups: 'admin', emails: 'admin', notes: 'admin', settings: 'admin', log: 'admin', admin: 'admin', wartung: 'wartung', postfach: 'postfach|ownmail',
@@ -215,8 +215,8 @@ const TAB_ICONS = {
   auto: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
 };
 // Symbole für Seiten aus dem Menü, die man sich in die eigene Tab-Leiste legen kann (sonst ein Punkt)
-const PAGE_ICONS = { dashboard: 'home', documents: 'book', postfach: 'mail', newsletter: 'send', media: 'img', members: 'team', fees: 'card', duties: 'check', finance: 'euro', profile: 'user',
-  horses: 'horse', boxes: 'box', boarding: 'book', lessons: 'star', trial: 'check', events: 'trophy',
+const PAGE_ICONS = { dashboard: 'home', documents: 'book', postfach: 'mail', media: 'img', members: 'team', fees: 'card', duties: 'check', finance: 'euro', profile: 'user',
+  horses: 'horse', lessons: 'star', trial: 'check', events: 'trophy',
   website: 'web', news: 'news', notes: 'note', settings: 'gear', admin: 'tool', contacts: 'inbox', accounts: 'user', groups: 'key', emails: 'mail', wartung: 'tool', log: 'list' };
 const navText = a => [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();   // Name ohne Symbol und Zahl
 /* Symbol vor jeden Menüpunkt (einmalig) */
@@ -237,7 +237,7 @@ function themeSet(t) {
 }
 // Kurze Namen für die schmale Leiste
 const TAB_LABELS = { dashboard: 'Start', documents: 'Dokumente', postfach: 'Mail', media: 'Medien', members: 'Mitglieder', fees: 'Beiträge', duties: 'Dienste',
-  horses: 'Pferde', boxes: 'Boxen', boarding: 'Einsteller', lessons: 'Stunden', trial: 'Probe', events: 'Termine', profile: 'Profil', website: 'Webseite', contacts: 'Anfragen' };
+  horses: 'Pferde', lessons: 'Stunden', trial: 'Probe', events: 'Termine', profile: 'Profil', website: 'Webseite', contacts: 'Anfragen' };
 /* Alle Seiten, die die Person im Menü sieht (für die eigene Tab-Leiste) */
 function tabChoices() {
   return $$('#nav a[data-page]').filter(a => a.style.display !== 'none').map(a => {

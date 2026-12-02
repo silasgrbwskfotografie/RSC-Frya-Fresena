@@ -2,6 +2,7 @@
 /* Webseite: Texte, Bilder, Aufbau der Startseite, Hinweis-Leiste, Vorschau (Bereich Medien) */
 // Texte der öffentlichen Webseite nach Seiten (Schlüssel site_* in den Einstellungen, siehe DEFAULT_SETTINGS in server.py)
 const PAIR_HINT = 'Eine Zeile pro Eintrag: links | rechts (senkrechter Strich dazwischen).';
+const RICH_HINT = 'Leerzeile = neuer Absatz. Am Zeilenanfang: „## “ = Zwischenüberschrift, „- “ = Liste, „> “ = hervorgehobener Satz. Der erste Absatz erscheint etwas größer.';
 const SITE_TEXT_GROUPS = [
   ['Allgemein und Kontakt', '/kontakt', [
     { key: 'site_contact_email', label: 'Kontakt-E-Mail', hint: 'Steht im Footer und auf der Kontaktseite, Anfragen aus dem Formular gehen hierhin.' },
@@ -16,24 +17,35 @@ const SITE_TEXT_GROUPS = [
     { key: 'site_hero_text', label: 'Satz unter der Überschrift', type: 'textarea', rows: 2, full: true },
   ]],
   ['Verein', '/verein', [
-    { key: 'site_about', label: 'Über uns (auch auf der Startseite)', type: 'textarea', rows: 5, full: true, hint: 'Leerzeile = neuer Absatz.' },
-    { key: 'site_history', label: 'Geschichte', type: 'textarea', rows: 5, full: true },
+    { key: 'site_about_title', label: 'Überschrift „Wer wir sind“', placeholder: 'Gemeinsam mehr erleben' },
+    { key: 'site_about', label: 'Wer wir sind (Anfang bis zur ersten Zwischenüberschrift auch auf der Startseite)', type: 'textarea', rows: 12, full: true, hint: RICH_HINT },
+    { key: 'site_history_title', label: 'Überschrift „Unsere Geschichte“' },
+    { key: 'site_history', label: 'Geschichte', type: 'textarea', rows: 12, full: true, hint: RICH_HINT },
     { key: 'site_board', label: 'Vorstand und Ansprechpersonen', type: 'textarea', rows: 6, full: true, placeholder: '1. Vorsitz | Vorname Name', hint: PAIR_HINT + ' Links die Funktion, rechts der Name.' },
   ]],
   ['Reitunterricht', '/reitunterricht', [
-    { key: 'site_lessons_intro', label: 'Einleitung', type: 'textarea', rows: 4, full: true },
-    { key: 'site_lessons_offers', label: 'Angebote (auch auf der Startseite)', type: 'textarea', rows: 6, full: true, placeholder: 'Longenunterricht | Für den Einstieg, ...', hint: PAIR_HINT + ' Links der Titel, rechts eine kurze Beschreibung.' },
-    { key: 'site_lessons_prices', label: 'Preise', type: 'textarea', rows: 6, full: true, placeholder: 'Gruppenstunde (60 Minuten) | ... €', hint: PAIR_HINT + ' Links die Leistung, rechts der Preis.' },
+    { key: 'site_lessons_title', label: 'Überschrift', placeholder: 'Mehr als nur Reiten' },
+    { key: 'site_lessons_intro', label: 'Einleitung', type: 'textarea', rows: 6, full: true, hint: RICH_HINT },
+    { key: 'site_lessons_areas_title', label: 'Überschrift Entwicklungsbereiche', placeholder: 'Fünf Entwicklungsbereiche' },
+    { key: 'site_lessons_areas', label: 'Entwicklungsbereiche (als Karten nebeneinander)', type: 'textarea', rows: 12, full: true,
+      hint: 'Je Bereich: erste Zeile der Titel, darunter die Punkte mit „- “. Leerzeile zwischen den Bereichen. Leer = Abschnitt ausblenden.' },
+    { key: 'site_lessons_outro', label: 'Text nach den Entwicklungsbereichen (optional)', type: 'textarea', rows: 6, full: true, hint: RICH_HINT },
+    { key: 'site_lessons_cards', type: 'offers' },
+    { key: 'site_lessons_prices', label: 'Preistabelle', type: 'textarea', rows: 6, full: true, placeholder: 'Ponyhelden | wöchentlich | 93,00 €',
+      hint: 'Eine Zeile pro Preis: Leistung | Rhythmus | Preis (der Rhythmus darf fehlen: Leistung | Preis).' },
+    { key: 'site_lessons_prices_note', label: 'Hinweis unter der Preistabelle', full: true },
     { key: 'site_volti_on', label: 'Abschnitt Voltigieren zeigen', type: 'check' },
     { key: 'site_volti_text', label: 'Text Voltigieren', type: 'textarea', rows: 4, full: true },
   ]],
   ['Schulpferde', '/pferde', [
-    { key: 'site_horses_intro', label: 'Einleitung', type: 'textarea', rows: 3, full: true, hint: 'Die Pferde selbst kommen aus Stall > Pferde (Haken „auf der Webseite“).' },
+    { key: 'site_horses_intro', label: 'Einleitung', type: 'textarea', rows: 10, full: true, hint: RICH_HINT + ' Die Pferde selbst kommen aus Stall > Pferde (Haken „auf der Webseite“).' },
   ]],
   ['Anlage', '/anlage', [
-    { key: 'site_facility_text', label: 'Beschreibung der Anlage', type: 'textarea', rows: 5, full: true },
-    { key: 'site_facility_facts', label: 'Eckdaten (eine pro Zeile)', type: 'textarea', rows: 6, full: true, placeholder: 'Reithalle 20 x 40 m' },
-    { key: 'site_boarding_text', label: 'Einstellplätze (Pensionspferde)', type: 'textarea', rows: 4, full: true },
+    { key: 'site_facility_title', label: 'Überschrift', placeholder: 'Reitplatz, Reitzelt und Stall' },
+    { key: 'site_facility_text', label: 'Beschreibung der Anlage', type: 'textarea', rows: 6, full: true, hint: RICH_HINT },
+    { key: 'site_facility_facts', label: 'Eckdaten (eine pro Zeile)', type: 'textarea', rows: 6, full: true, placeholder: '1 Reitplatz 20 x 50 m' },
+    { key: 'site_boarding_text', label: 'Einstellplätze (Pensionspferde)', type: 'textarea', rows: 5, full: true, hint: 'Leer = Abschnitt ausblenden. ' + RICH_HINT },
+    { key: 'site_directions', label: 'Anfahrt (Text unter der Anschrift)', type: 'textarea', rows: 5, full: true, hint: RICH_HINT },
   ]],
   ['Termine', '/termine', [
     { key: 'site_events_intro', label: 'Einleitung Termine (optional)', type: 'textarea', rows: 3, full: true, hint: 'Die Termine selbst kommen aus Veranstaltungen (Haken „auf der Webseite“).' },
@@ -98,6 +110,48 @@ async function webpVariants(file) {
   return { files, w, h };
 }
 
+/* Angebote des Reitunterrichts als Karten (Einstellung site_lessons_cards, JSON). Jede Karte ein eigener Bereich mit denselben Feldern. */
+const OFFER_FIELDS = [
+  { key: 'name', label: 'Name', placeholder: 'Ponyhelden' },
+  { key: 'age', label: 'Alter', placeholder: '3 bis 6 Jahre' },
+  { key: 'tagline', label: 'Untertitel', full: true, placeholder: 'Ein Satz, worum es geht' },
+  { key: 'price', label: 'Preis', placeholder: '93,00 €' },
+  { key: 'unit', label: 'Rhythmus', placeholder: 'wöchentlich' },
+  { key: 'badge', label: 'Plakette (optional)', placeholder: 'z. B. Neu', hint: 'Hebt die Karte hervor. Leer = keine.' },
+  { key: 'image', label: 'Bild (optional)', type: 'file', accept: 'image/*', hint: 'Querformat. Ohne Bild erscheint das Logo auf Grün.' },
+  { key: 'points', label: 'Stichpunkte auf der Karte (einer pro Zeile)', type: 'textarea', rows: 4, full: true },
+  { key: 'text', label: 'Ausführliche Beschreibung (eigener Abschnitt mit „Mehr erfahren“)', type: 'textarea', rows: 10, full: true, hint: RICH_HINT + ' Leer = nur die Karte.' },
+];
+function offerEditor(box, raw) {
+  let list = [];
+  try { list = JSON.parse(raw || '[]'); } catch { list = []; }
+  if (!Array.isArray(list)) list = [];
+  const read = () => $$('[data-offer]', box).map(el => readForm(el, OFFER_FIELDS));
+  const draw = () => {
+    box.innerHTML = `<h3 style="margin:8px 0 4px">Angebote (Karten nebeneinander, die ersten vier auch auf der Startseite)</h3>
+      ${list.map((o, i) => `<div class="card" style="margin:10px 0;background:var(--bg)">
+        <div class="page-head" style="margin:0 0 8px"><h3 style="margin:0">${esc(o.name || 'Neues Angebot')}</h3>
+          <div class="btn-row"><button type="button" class="btn sm" data-omove="${i}:-1" ${i ? '' : 'disabled'}>Nach vorn</button>
+          <button type="button" class="btn sm" data-omove="${i}:1" ${i < list.length - 1 ? '' : 'disabled'}>Nach hinten</button>
+          <button type="button" class="btn sm ghost" data-odrop="${i}">Entfernen</button></div></div>
+        <div class="form" data-offer="${i}">${OFFER_FIELDS.map(f => fieldHtml(f, o[f.key])).join('')}</div></div>`).join('') || '<p class="muted">Noch keine Angebote.</p>'}
+      <button type="button" class="btn sm" data-oadd>Angebot hinzufügen</button>`;
+    $$('[data-offer]', box).forEach(el => bindFileFields(el));
+    $$('[data-omove]', box).forEach(b => b.onclick = () => {
+      list = read(); const [i, d] = b.dataset.omove.split(':').map(Number);
+      [list[i], list[i + d]] = [list[i + d], list[i]]; draw();
+    });
+    $$('[data-odrop]', box).forEach(b => b.onclick = () => {
+      list = read(); const i = Number(b.dataset.odrop);
+      if (!confirmBox(`Angebot „${list[i].name || 'ohne Namen'}“ entfernen? Endgültig erst mit „Alle Texte speichern“.`)) return;
+      list.splice(i, 1); draw();
+    });
+    $('[data-oadd]', box).onclick = () => { list = read(); list.push({}); draw(); };
+  };
+  draw();
+  return { read };
+}
+
 function webHead(tab, data) {
   const open = data.checks.filter(c => c.level === 'fehlt').length;
   return `<div class="page-head"><h1>Webseite<small>Texte, Bilder und Aufbau der öffentlichen Vereinswebseite</small></h1>
@@ -141,10 +195,13 @@ App.pages.website = async (view, args) => {
       <p class="muted small">Leere Felder erscheinen auf der Webseite als gelb markierter Platzhalter. Bitte keine Gedankenstriche verwenden.</p>
       ${SITE_TEXT_GROUPS.map(([title, url, fields], i) => `<div class="card" style="margin-bottom:16px">
         <div class="page-head" style="margin:0 0 10px"><h2 style="margin:0">${esc(title)}</h2><a class="btn sm keep" href="${url}" target="_blank" rel="noopener">Seite ansehen</a></div>
-        <form class="form" id="wt_${i}" data-nosubmit>${fields.map(f => fieldHtml(f, data.texts[f.key])).join('')}</form></div>`).join('')}
+        <form class="form" id="wt_${i}" data-nosubmit>${fields.map(f => f.type === 'offers' ? '<div class="field full" id="wt_offers"></div>' : fieldHtml(f, data.texts[f.key])).join('')}</form></div>`).join('')}
       <div class="btn-row"><button class="btn primary" id="wt_save">Alle Texte speichern</button></div>`;
+    SITE_TEXT_GROUPS.forEach((g, i) => bindFileFields($('#wt_' + i)));
+    const offers = offerEditor($('#wt_offers'), data.texts.site_lessons_cards);
     $('#wt_save').onclick = async () => {
-      const vals = Object.assign({}, ...SITE_TEXT_GROUPS.map(([, , fields], i) => readForm($('#wt_' + i), fields)));
+      const vals = Object.assign({}, ...SITE_TEXT_GROUPS.map(([, , fields], i) => readForm($('#wt_' + i), fields.filter(f => f.type !== 'offers'))));
+      vals.site_lessons_cards = JSON.stringify(offers.read());
       if (await saveTexts(vals, 'Texte gespeichert')) App.pages.website(view, ['texte']);
     };
     return;

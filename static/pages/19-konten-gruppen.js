@@ -176,10 +176,10 @@ App.pages.groups = async (view) => {
         <b>Lesen</b> heißt ansehen, <b>Bearbeiten</b> heißt anlegen, ändern und löschen. Wer in mehreren Gruppen ist, bekommt pro Bereich das höchste Recht.
         Unter <a href="#/accounts">Konten</a> kannst du für einzelne Personen Ausnahmen festlegen, die das Gruppenrecht ersetzen. Admins dürfen immer alles.<br>
         <b>Verein:</b> allgemeiner Zugang (Anfragen) &nbsp;|&nbsp; <b>Mitglieder:</b> Mitgliederliste mit Kontaktdaten, Beiträge, Arbeitsdienste, Anfragen &nbsp;|&nbsp;
-        <b>Finanzen:</b> Beiträge, Boxenmiete, Kosten &nbsp;|&nbsp; <b>Unterricht:</b> Reitstunden, Kurse, Anwesenheit, Probereiten &nbsp;|&nbsp;
-        <b>Stall:</b> Pferde mit Gesundheit, Boxen, Einsteller &nbsp;|&nbsp; <b>Veranstaltungen:</b> Turniere, Lehrgänge, Nennungen, Helferplan &nbsp;|&nbsp;
-        <b>Medien:</b> Webseite, News, Mediathek, Newsletter.<br>
-        Namen der Mitglieder, Pferde, Boxen, Termine und Dokumente können alle sehen, die mindestens einen Bereich lesen dürfen (für Auswahllisten), Kontaktdaten der Mitglieder nur mit Leserecht Mitglieder.
+        <b>Finanzen:</b> Beiträge, Kosten &nbsp;|&nbsp; <b>Unterricht:</b> Reitstunden, Kurse, Anwesenheit, Probereiten &nbsp;|&nbsp;
+        <b>Stall:</b> Pferde mit Gesundheit &nbsp;|&nbsp; <b>Veranstaltungen:</b> Turniere, Lehrgänge, Nennungen, Helferplan &nbsp;|&nbsp;
+        <b>Medien:</b> Webseite, News, Mediathek.<br>
+        Namen der Mitglieder, Pferde, Termine und Dokumente können alle sehen, die mindestens einen Bereich lesen dürfen (für Auswahllisten), Kontaktdaten der Mitglieder nur mit Leserecht Mitglieder.
         Sein eigenes Profil kann jeder selbst pflegen.
       </div></div>`;
   const save = async tr => {

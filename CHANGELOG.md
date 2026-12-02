@@ -1,5 +1,27 @@
 # Änderungen
 
+## 1.10
+
+- Webseite: Texte aus den Vereinsdokumenten (Verein, Reitunterricht, Schulpferde, Anlage) als Standardtexte. Sie füllen nur leere Felder, eigene Texte bleiben.
+- Reitunterricht: Angebote als Karten nebeneinander (Bild, Name, Untertitel, Alter, Preis, Stichpunkte, „Probestunde anfragen“), darunter je Angebot ein
+  ausführlicher Abschnitt mit „Auf einen Blick“. Fünf Entwicklungsbereiche als Karten, Preistabelle mit Rhythmus. Die ersten vier Karten auch auf der Startseite.
+- Hub, Webseite > Texte: eigener Editor für die Angebote (hinzufügen, sortieren, entfernen, Bild aus der Mediathek), neue Felder für Überschriften,
+  Entwicklungsbereiche, Text danach, Hinweis unter den Preisen und Anfahrt.
+- Langtexte können jetzt Zwischenüberschriften („## “), Listen („- “) und hervorgehobene Sätze („> “) enthalten.
+- Anlage: kein Knopf „Einstellplatz anfragen“ mehr, das Anliegen „Einstellplatz“ im Kontaktformular entfällt (der Verein bietet keine Einstellplätze an).
+  Abschnitt Einstellplätze verschwindet, wenn der Text leer ist.
+- Behoben: Dateifelder unter Webseite > Texte (z. B. Beitrittsantrag) ließen sich nicht hochladen.
+
+## 1.9
+
+- Ausgebaut: Boxen und Einsteller im Hub (Seiten, Box beim Pferd, Einstellervertrag in der Pferdeansicht, „Freie Boxen“ in der Übersicht,
+  Erinnerung zum Vertragsende). Die Pferdeart „Einsteller“ und der Text zu Einstellplätzen auf der Webseite bleiben.
+- Ausgebaut: Newsletter (Hub-Seite, Widget, Anmeldung im Fußbereich und auf der Kontaktseite, Double-Opt-In, Versand).
+  /newsletter zeigt nur noch einen Hinweis (Status 410), damit alte Links aus Mails nicht ins Leere führen.
+- Datenschutzerklärung: Abschnitt Newsletter entfernt. Eine unveränderte alte Fassung wird beim Start automatisch ersetzt.
+- Die Daten (Boxen, Verträge, Newsletter-Gruppen, Abonnenten) bleiben in der Datenbank und im Backup, sind über Hub und API aber nicht mehr erreichbar.
+  Unbestätigte und abgemeldete Abonnenten werden weiter wie zugesagt gelöscht.
+
 ## 1.8
 
 - Ausgebaut: Finanzen > Buchungen (Einnahmen und Ausgaben), das Übersichts-Widget „Finanzen“ und „Bezahlte buchen“ bei den Beiträgen.

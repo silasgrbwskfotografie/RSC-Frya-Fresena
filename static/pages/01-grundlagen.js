@@ -10,13 +10,12 @@ const LESSON_KINDS = ['Gruppenstunde', 'Einzelstunde', 'Longe', 'Voltigieren', '
 const BOOKING_KINDS = ['Unterricht', 'Buchung', 'Sperrzeit', 'Veranstaltung', 'Pflege'];
 const EVENT_KINDS = ['Turnier', 'Lehrgang', 'Abzeichen', 'Vereinsleben', 'Versammlung', 'Sonstiges'];
 const DUTY_KINDS = ['Stalldienst', 'Arbeitsdienst', 'Turnierhelfer', 'Sonstiges'];
-const CONTACT_TOPICS = ['Probestunde', 'Mitgliedschaft', 'Einstellplatz', 'Allgemeine Frage'];   // wie CONTACT_TOPICS in server.py
+const CONTACT_TOPICS = ['Probestunde', 'Mitgliedschaft', 'Allgemeine Frage'];   // wie CONTACT_TOPICS in server.py
 const places = () => (App.settings.arena_places || '').split('\n').map(x => x.trim()).filter(Boolean);
 
 /* ---------- Beschriftungen für Auswahlfelder ---------- */
 const memberLabel = m => fullName(m) + (m.status && m.status !== 'Aktiv' ? ` (${m.status})` : '');
 const horseLabel = h => (h.name || '?') + (h.kind ? ` (${h.kind})` : '') + (Number(h.active) === 0 ? ' (inaktiv)' : '');
-const boxLabel = b => (b.name || '?') + (b.location ? ` (${b.location})` : '');
 const feeTypeLabel = f => (f.name || '?') + (f.amount != null && f.amount !== '' ? ` (${eur(f.amount)} ${f.interval || ''})` : '');
 const groupLabel = g => (g.name || '?') + (g.weekday ? `, ${weekdayName(g.weekday)}` : '') + (g.time ? ` ${g.time}` : '');
 const eventLabel = e => `${fmtDate(e.date)} ${e.title || ''}`;
@@ -113,7 +112,6 @@ const F = {
     { key: 'ueln', label: 'Lebensnummer (UELN)' },
     { key: 'owner', label: 'Besitzer' },
     { key: 'owner_member_id', label: 'Besitzer (Mitglied)', type: 'ref', ref: { table: 'members', label: memberLabel } },
-    { key: 'box_id', label: 'Box', type: 'ref', ref: { table: 'boxes', label: boxLabel } },
     { key: 'suited_for', label: 'Geeignet für', placeholder: 'z. B. Anfänger, Kinder, Voltigieren' },
     { key: 'lessons_max', label: 'Höchstens Einheiten pro Tag', type: 'number' },
     { key: 'active', label: 'Aktiv im Stall', type: 'check', default: 1 },
@@ -131,31 +129,6 @@ const F = {
     { key: 'by', label: 'Durchgeführt von', placeholder: 'Tierarzt, Hufschmied, selbst' },
     { key: 'details', label: 'Details', placeholder: 'z. B. Influenza und Tetanus, Eisen vorne' },
     { key: 'cost', label: 'Kosten (€)', type: 'number', show: () => can('finanzen') },
-    { key: 'notes', label: 'Notizen', type: 'textarea', rows: 2 },
-  ],
-  boxes: [
-    { key: 'name', label: 'Bezeichnung', placeholder: 'z. B. Box 12' },
-    { key: 'kind', label: 'Art', type: 'select', options: ['Box', 'Paddockbox', 'Offenstall', 'Weide'] },
-    { key: 'location', label: 'Stallgasse / Gebäude' },
-    { key: 'size', label: 'Größe' },
-    { key: 'rent', label: 'Monatsmiete (€)', type: 'number', show: () => can('finanzen') },
-    { key: 'horse_id', label: 'Pferd', type: 'ref', ref: { table: 'horses', label: horseLabel } },
-    { key: 'active', label: 'In Nutzung', type: 'check', default: 1 },
-    { key: 'notes', label: 'Notizen', type: 'textarea', rows: 2 },
-  ],
-  boarding_contracts: [
-    { key: 'horse_id', label: 'Pferd', type: 'ref', ref: { table: 'horses', label: horseLabel } },
-    { key: 'box_id', label: 'Box', type: 'ref', ref: { table: 'boxes', label: boxLabel } },
-    { key: 'boarder', label: 'Einsteller (Name)' },
-    { key: 'member_id', label: 'Einsteller (Mitglied)', type: 'ref', ref: { table: 'members', label: memberLabel } },
-    { key: 'email', label: 'E-Mail' },
-    { key: 'phone', label: 'Telefon' },
-    { key: 'start', label: 'Beginn', type: 'date' },
-    { key: 'end', label: 'Ende', type: 'date', hint: 'Der Hub erinnert 30 Tage vorher.' },
-    { key: 'rent', label: 'Monatsmiete laut Vertrag (€)', type: 'number' },
-    { key: 'status', label: 'Status', type: 'select', options: ['Angefragt', 'Aktiv', 'Gekündigt', 'Beendet'] },
-    { key: 'services', label: 'Leistungen (eine pro Zeile)', type: 'textarea', rows: 3 },
-    { key: 'files', label: 'Vertrag und Unterlagen', type: 'files', full: true },
     { key: 'notes', label: 'Notizen', type: 'textarea', rows: 2 },
   ],
   lesson_groups: [

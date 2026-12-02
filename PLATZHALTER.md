@@ -33,7 +33,7 @@ Beide sind Vorlagen mit Angaben in [eckigen Klammern], die gelb erscheinen. Bitt
 - Bildnachweis
 - Datenschutz: Hosting-Anbieter mit Anschrift, E-Mail-Anbieter mit Anschrift und Serverstandort, Löschfrist für Anfragen,
   zuständige Landesdatenschutzbehörde am Vereinssitz, Stand (Monat Jahr), Pflicht zum Datenschutzbeauftragten prüfen
-- Die Datenschutzerklärung beschreibt nur die öffentliche Webseite. Für die Mitgliederdaten im Hub (Mitglieder, Beiträge, Pferde, Einsteller)
+- Die Datenschutzerklärung beschreibt nur die öffentliche Webseite. Für die Mitgliederdaten im Hub (Mitglieder, Beiträge, Pferde)
   braucht der Verein zusätzlich eigene Informationen für die Mitglieder (z. B. im Beitrittsantrag).
 
 ## Noch offen (Entscheidungen)
