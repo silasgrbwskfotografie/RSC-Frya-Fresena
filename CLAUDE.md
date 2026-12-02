@@ -17,6 +17,8 @@ Betreiber: Silas (Admin). Sprache der Oberfläche, Texte und Antworten: **Deutsc
 ## Aufbau
 
 - `server.py`: der komplette Server in **Python 3 Standardbibliothek** (keine pip-Pakete). `http.server` + `sqlite3`, Datenbank `data/rsc.db`.
+  Ausgelagert und per Import zurückgeholt: `rechtstexte.py` (`LEGAL_IMPRESSUM`, `LEGAL_DATENSCHUTZ`, `OLD_LEGAL_DATENSCHUTZ`), `krypto.py` (Web Push P-256/AES-GCM, `b64u`, TOTP).
+  Neue Python-Dateien auch in `Dockerfile` (COPY) und `.github/workflows/pruefen.yml` eintragen.
   - `TABLES`: Schema der Fachtabellen. Neue Spalten hier eintragen, `init_db()` ergänzt sie beim Start (Migration per `ALTER TABLE`). Nur additiv ändern.
   - Konten/Rechte liegen bewusst **nicht** in `TABLES`: `users`, `sessions`, `groups`, `group_perms`, `user_groups`, `user_perms`, `user_2fa`, `secrets`, `audit_log` u. a. (`AUTH_TABLES`).
   - Generische REST-API: `GET/POST /api/<tabelle>`, `GET/PUT/DELETE /api/<tabelle>/<id>` (`api_table`). Sonderlogik dort: Hallenbelegung prüft Überschneidungen
@@ -79,7 +81,7 @@ Betreiber: Silas (Admin). Sprache der Oberfläche, Texte und Antworten: **Deutsc
   `/login`, `/setup` (nur lokal ohne Benutzer), `/invite`, `/passwort-vergessen`, `/passwort-neu`, `/healthz`, `/manifest.webmanifest`, `/sw.js`, Icons.
   Alles unter `/hub`, `/static`, `/media` und `/api` (außer `/api/public`) braucht eine Sitzung.
 - Webseite: keine externen Schriften, Skripte, Tracker oder Einbettungen (ohne Ausnahme). Öffentlicher Hallenplan nie mit Namen, bei „Buchung“ ohne Titel.
-  Impressum und Datenschutz sind eigene Texte (`LEGAL_IMPRESSUM`, `LEGAL_DATENSCHUTZ`), bei jeder Änderung der Vorlage den SHA-256 der alten Fassung in `OLD_LEGAL_DATENSCHUTZ`.
+  Impressum und Datenschutz sind eigene Texte (`LEGAL_IMPRESSUM`, `LEGAL_DATENSCHUTZ` in `rechtstexte.py`), bei jeder Änderung der Vorlage den SHA-256 der alten Fassung in `OLD_LEGAL_DATENSCHUTZ`.
   Neue Datenverarbeitung (Formular, Dienst, Cookie) immer auch in der Datenschutzerklärung ergänzen.
 - Domain/Basisadresse nur über `DOMAIN` in der `.env` (daraus `SITE_URL`), `base_url` nie aus `X-Forwarded-Host`.
 - Schreibende Anfragen brauchen den Header `X-TMH: 1` (CSRF-Schutz). Passwörter scrypt, Sitzungen als Token-Hash, Cookie `rsc_session` HttpOnly, SameSite=Lax, Secure.
@@ -112,7 +114,7 @@ Betreiber: Silas (Admin). Sprache der Oberfläche, Texte und Antworten: **Deutsc
 
 ```
 python -c "import ast; ast.parse(open('server.py', encoding='utf-8').read()); ast.parse(open('website.py', encoding='utf-8').read())"
-python -m pyflakes server.py website.py
+python -m pyflakes server.py website.py rechtstexte.py krypto.py
 node --check static/app.js; Get-ChildItem static/pages/*.js | ForEach-Object { node --check $_.FullName }
 ```
 

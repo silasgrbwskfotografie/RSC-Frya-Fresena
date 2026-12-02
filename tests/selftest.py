@@ -145,6 +145,11 @@ html = website.render("kontakt", {"info": {}, "site": {}, "trial": {"slots": [{"
 check('name="termin"' in html and "trial-pick" in html and 'name="parent_name"' in html, "Kontaktformular mit Terminwahl und Elternname")
 check('name="termin"' not in website.render("kontakt", {"info": {}, "site": {}, "trial": {"slots": []}}), "Kontaktformular ohne Termine")
 
+# TOTP nach RFC 6238 Anhang B (SHA-1, T = 59 s), ausgelagert in krypto.py
+import base64 as _b64  # noqa: E402
+_sec = _b64.b32encode(b"12345678901234567890").decode()
+check(server.totp_match(_sec, "287082", now=59) == 1 and not server.totp_match(_sec, "287082", last_step=1, now=59), "TOTP RFC 6238")
+
 # Web Push: Verschlüsselung nach RFC 8291 Anhang A (Testwerte)
 d64 = lambda x: base64.urlsafe_b64decode(x + "=" * (-len(x) % 4))
 wp = server.webpush_encrypt(d64("BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"), d64("BTBZMqHH6r4Tts7J_aSIgg"),

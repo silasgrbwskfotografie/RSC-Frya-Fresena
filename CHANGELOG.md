@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.5.1
+
+- Aufgeräumt: Rechtstexte (`rechtstexte.py`) und Kryptografie für Web Push und TOTP (`krypto.py`) liegen in eigenen Dateien.
+  `server.py` holt sie per Import zurück, im Betrieb ändert sich nichts. Neuer Selbsttest für TOTP (RFC 6238).
+
 ## 1.5
 
 - Probereiten: Beim Anliegen „Probestunde“ im Kontaktformular lässt sich ein freier Termin der nächsten 4 Wochen wählen. Mit Termin ist man direkt angemeldet
