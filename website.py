@@ -1,7 +1,7 @@
 """RSC Frya Fresena: öffentliche Webseite (wird vom Server gerendert, ohne JavaScript-Pflicht).
 
 Bekommt ausschließlich die öffentlichen Daten aus server.py (public_info, public_horses, public_fees, public_events,
-public_arena, public_articles) und baut daraus HTML. Kein Datenbankzugriff, keine internen Felder.
+public_articles) und baut daraus HTML. Kein Datenbankzugriff, keine internen Felder.
 Fehlende Inhalte erscheinen als deutlich markierter Platzhalter (Klasse .ph), siehe PLATZHALTER.md.
 Keine externen Schriften, Skripte, Tracker oder Einbettungen.
 """
@@ -24,7 +24,7 @@ NAV = [("", "Start"), ("verein", "Verein"), ("reitunterricht", "Reitunterricht")
 # Andere übliche Adressen leiten dauerhaft auf die Seiten weiter
 REDIRECTS = {"unterricht": "/reitunterricht", "schulpferde": "/pferde", "vorstand": "/verein", "veranstaltungen": "/termine",
              "turniere": "/termine", "lehrgaenge": "/termine", "beitraege": "/mitgliedschaft", "mitglied-werden": "/mitgliedschaft",
-             "dokumente": "/downloads", "download": "/downloads", "formulare": "/downloads", "antrag": "/downloads"}
+             "dokumente": "/downloads", "hallenplan": "/termine", "download": "/downloads", "formulare": "/downloads", "antrag": "/downloads"}
 # Anliegen im Kontaktformular: Wert (wie CONTACT_TOPICS in server.py), Kurzname für ?anliegen=, Beschriftung, Hinweis
 CONTACT_TOPICS = [("Probestunde", "probestunde", "Probestunde", "Reiten ausprobieren, für Kinder und Erwachsene"),
                   ("Mitgliedschaft", "mitgliedschaft", "Mitgliedschaft", "Mitglied werden, Beiträge, Warteliste"),
@@ -40,7 +40,7 @@ IMAGE_SLOTS = {
     "voltigieren": ("Voltigieren", "Abschnitt Voltigieren auf der Seite Reitunterricht (nur wenn eingeschaltet)"),
     "pferde": ("Schulpferde", "Titelbild der Seite Schulpferde"),
     "anlage": ("Anlage", "Titelbild der Seite Anlage"),
-    "termine": ("Termine", "Titelbild der Seiten Termine und Hallenplan"),
+    "termine": ("Termine", "Titelbild der Seite Termine"),
     "news": ("News", "Titelbild der News-Übersicht"),
     "mitglied": ("Mitgliedschaft", "Titelbild der Seite Mitgliedschaft und Abschnitt „Mitglied werden“ auf der Startseite"),
     "kontakt": ("Kontakt", "Titelbild der Seiten Kontakt und Newsletter"),
@@ -582,26 +582,9 @@ def page_events(info, events):
             cur = key
         groups[-1][1].append(ev)
     lst = "".join(f'<h2 class="month">{e(lbl)}</h2><div class="events">{"".join(event_row(ev, True) for ev in evs)}</div>' for lbl, evs in groups)
-    arena = '<p><a class="more" href="/hallenplan">Zum Hallenplan</a></p>' if info.get("site_arena_public") == "1" else ""
     body = f"""{page_hero("termine", "Turniere, Lehrgänge, Vereinsleben", "Termine")}
-<section class="wrap narrow">{paragraphs(info.get("site_events_intro")) if (info.get("site_events_intro") or "").strip() else ""}{lst or "<p>Termine folgen.</p>"}{arena}</section>"""
+<section class="wrap narrow">{paragraphs(info.get("site_events_intro")) if (info.get("site_events_intro") or "").strip() else ""}{lst or "<p>Termine folgen.</p>"}</section>"""
     return layout("termine", "Termine", seo_desc(info, "termine", "Turniere, Lehrgänge und Termine des RSC Frya Fresena."), body, info)
-
-
-def page_arena(info, arena):
-    if info.get("site_arena_public") != "1":
-        return page_404(info)
-    days = {}
-    for b in arena:
-        days.setdefault(b["date"], []).append(b)
-    def row(b):
-        what = e(b["kind"]) + (": " + e(b["title"]) if b["title"] else "")
-        return f'<tr><td class="t">{e(b["start"])} bis {e(b["end"])}</td><td>{e(b["place"])}</td><td>{what}</td></tr>'
-    rows = "".join(f'<h2 class="month">{e(fmt_date(d, True))}</h2><table class="arena"><tbody>{"".join(row(b) for b in items)}</tbody></table>'
-                   for d, items in sorted(days.items()))
-    body = f"""{page_hero("termine", "Halle und Platz", "Hallenplan")}
-<section class="wrap narrow"><p>Belegung der nächsten zwei Wochen. Freie Zeiten sind nicht aufgeführt.</p>{rows or "<p>In den nächsten zwei Wochen ist nichts eingetragen.</p>"}</section>"""
-    return layout("hallenplan", "Hallenplan", "Hallen- und Platzbelegung des RSC Frya Fresena.", body, info)
 
 
 DOC_LABELS = {"pdf": "PDF", "docx": "Word", "odt": "OpenOffice", "xlsx": "Excel", "ods": "OpenOffice"}
@@ -891,7 +874,7 @@ def page_404(info):
     return layout("", "Nicht gefunden", "", body, info, noindex=True)
 
 
-PAGES = ("", "verein", "reitunterricht", "pferde", "anlage", "termine", "hallenplan", "news", "mitgliedschaft", "downloads", "kontakt", "impressum", "datenschutz")
+PAGES = ("", "verein", "reitunterricht", "pferde", "anlage", "termine", "news", "mitgliedschaft", "downloads", "kontakt", "impressum", "datenschutz")
 
 
 # ---------------------------------------------------------------------------
@@ -1071,8 +1054,6 @@ def render_page(slug, data, sent, site):
         return page_facility(info)
     if slug == "termine":
         return page_events(info, data.get("events") or [])
-    if slug == "hallenplan":
-        return page_arena(info, data.get("arena") or [])
     if slug == "mitgliedschaft":
         return page_membership(info, data.get("fees") or [], data.get("membership_form") or "", data.get("documents") or [])
     if slug == "downloads":

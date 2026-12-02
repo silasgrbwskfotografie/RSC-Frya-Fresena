@@ -75,7 +75,7 @@ App.pages.fees = async (view) => {
     view.innerHTML = `
       <div class="page-head"><h1>Beiträge<small>Beitragsarten und Mitgliedsbeiträge</small></h1>
         <div class="btn-row"><button class="btn keep" id="fe_csv">CSV exportieren</button>${ww ? '<button class="btn" id="fe_gen">Beiträge anlegen</button>' : ''}
-          ${can('finanzen', 2) ? '<button class="btn" id="fe_book">Bezahlte buchen</button>' : ''}${ww ? '<button class="btn primary" id="fe_new">+ Einzelbeitrag</button>' : ''}</div></div>
+          ${ww ? '<button class="btn primary" id="fe_new">+ Einzelbeitrag</button>' : ''}</div></div>
       <div class="grid g4" style="margin-bottom:16px">
         <div class="card stat"><span>Forderungen ${esc(period || 'gesamt')}</span><b>${eur(sum(inP))}</b></div>
         <div class="card stat"><span>Bezahlt</span><b style="color:var(--ok)">${eur(sum(inP) - sum(open))}</b></div>
@@ -92,7 +92,7 @@ App.pages.fees = async (view) => {
         <select class="input" id="fe_period" style="width:auto"><option value="">Alle Zeiträume</option>${periods.map(p => `<option ${p === period ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
       ${simpleTable(['Mitglied', 'Zeitraum', 'Betrag', 'Fällig', 'Status'], [...list].sort((a, b) => (a.due || '').localeCompare(b.due || '')).map(p => ({ id: p.id, cells: [
         `<b>${esc(fullName(byId(App.cache.members, p.member_id)) || '(gelöscht)')}</b>`, esc(p.period || ''), eur(p.amount), fmtDate(p.due),
-        Number(p.paid) ? `<span class="badge ok">bezahlt ${fmtDate(p.paid_on)}</span>${p.booked_tx ? ' <span class="badge">gebucht</span>' : ''}` : (p.due && p.due < today ? badge('überfällig', 'red') : badge('offen', 'warn'))
+        Number(p.paid) ? `<span class="badge ok">bezahlt ${fmtDate(p.paid_on)}</span>` : (p.due && p.due < today ? badge('überfällig', 'red') : badge('offen', 'warn'))
           + (ww ? ` <button class="btn sm keep" data-paid="${p.id}">bezahlt</button>` : '')] })),
         'Keine Beiträge in dieser Ansicht.', 'data-fp')}`;
     $$('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; draw(); });
@@ -109,10 +109,6 @@ App.pages.fees = async (view) => {
       const due = prompt('Fällig am (JJJJ-MM-TT, leer = ohne Datum)', `${p.slice(0, 4)}-03-01`);
       if (due === null) return;
       try { const r = await api('fees/generate', 'POST', { period: p.trim(), due: due.trim() }); period = p.trim(); toast(`${r.created} Beiträge angelegt`); reload(); } catch (e) { alert(e.message); }
-    };
-    if ($('#fe_book')) $('#fe_book').onclick = async () => {
-      if (!confirmBox('Alle bezahlten, noch nicht gebuchten Beiträge als eine Einnahme in den Finanzen buchen?')) return;
-      try { const r = await api('fees/book', 'POST', {}); toast(`${r.count} Beiträge gebucht: ${eur(r.amount)}`); invalidate('transactions'); reload(); } catch (e) { alert(e.message); }
     };
     $('#fe_csv').onclick = () => downloadCsv(`beitraege-${period || 'alle'}.csv`, ['Mitglied', 'Zeitraum', 'Betrag', 'Fällig', 'Bezahlt', 'Bezahlt am', 'Mandatsreferenz'],
       list.map(p => { const m = byId(App.cache.members, p.member_id); return [fullName(m), p.period, String(Number(p.amount) || 0).replace('.', ','), fmtDate(p.due), Number(p.paid) ? 'ja' : 'nein', fmtDate(p.paid_on), m?.mandate_ref || '']; }));
@@ -159,80 +155,6 @@ App.pages.duties = async (view) => {
     if ($('#du_new')) $('#du_new').onclick = () => edit({ date: todayStr(), status: 'geplant', kind: 'Stalldienst' });
     $('#du_csv').onclick = () => downloadCsv(`dienste-${year}.csv`, ['Datum', 'Beginn', 'Ende', 'Art', 'Aufgabe', 'Wer', 'Stunden', 'Status', 'Bestätigt'],
       inYear.map(d => [fmtDate(d.date), d.start, d.end, d.kind, d.task, fullName(byId(App.cache.members, d.member_id)) || d.name, String(d.hours ?? '').replace('.', ','), d.status, Number(d.confirmed) ? 'ja' : 'nein']));
-  };
-  draw();
-};
-
-/* ====================================================================== */
-/* Finanzen */
-const TX_CATEGORIES = ['Mitgliedsbeiträge', 'Aufnahmegebühren', 'Reitunterricht', 'Boxenmiete', 'Turniere und Lehrgänge', 'Spenden', 'Zuschüsse', 'Futter und Einstreu',
-  'Tierarzt und Hufschmied', 'Anlage und Unterhalt', 'Pferdekauf', 'Verband', 'Versicherung', 'Veranstaltungen', 'Sonstiges'];
-F.transactions = [
-  { key: 'date', label: 'Datum', type: 'date', default: todayStr() },
-  { key: 'kind', label: 'Art', type: 'select', options: ['Ausgabe', 'Einnahme'] },
-  { key: 'amount', label: 'Betrag (€)', type: 'number' },
-  { key: 'category', label: 'Kategorie', list: TX_CATEGORIES },
-  { key: 'description', label: 'Beschreibung', full: true },
-  { key: 'status', label: 'Status', type: 'select', options: ['Erledigt', 'Offen'], hint: 'Offen = noch nicht bezahlt bzw. noch nicht eingegangen' },
-  { key: 'paid_by', label: 'Bezahlt von / an' },
-  { key: 'member_id', label: 'Mitglied', type: 'ref', ref: { table: 'members', label: m => fullName(m) } },
-  { key: 'receipt', label: 'Beleg (Foto oder PDF)', type: 'file', full: true },
-  { key: 'notes', label: 'Notizen', type: 'textarea', rows: 2 },
-];
-
-App.pages.finance = async (view) => {
-  await loadAll('transactions', 'members');
-  const years = [...new Set([String(new Date().getFullYear()), ...App.cache.transactions.map(t => (t.date || '').slice(0, 4)).filter(Boolean)])].sort().reverse();
-  let year = App._finYear || years[0], kind = 'Alle', cat = 'Alle';
-  const draw = () => {
-    App._finYear = year;
-    const inYear = App.cache.transactions.filter(t => year === 'alle' || (t.date || '').startsWith(year));
-    let list = inYear;
-    if (kind !== 'Alle') list = list.filter(t => t.kind === kind || (kind === 'Offen' && t.status === 'Offen'));
-    if (cat !== 'Alle') list = list.filter(t => t.category === cat);
-    list = [...list].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
-    const sum = (arr, k) => arr.filter(t => t.kind === k).reduce((a, t) => a + (Number(t.amount) || 0), 0);
-    const inc = sum(inYear, 'Einnahme'), exp = sum(inYear, 'Ausgabe');
-    const cats = {};
-    inYear.forEach(t => { const k = (t.category || 'Ohne Kategorie'); cats[k] = cats[k] || { inc: 0, exp: 0 }; cats[k][t.kind === 'Einnahme' ? 'inc' : 'exp'] += Number(t.amount) || 0; });
-    view.innerHTML = `
-      <div class="page-head"><h1>Finanzen<small>Einnahmen und Ausgaben ${year === 'alle' ? 'gesamt' : year}</small></h1>
-        <div class="btn-row"><button class="btn keep" id="f_csv">CSV exportieren</button><button class="btn primary" id="f_new">+ Buchung</button></div></div>
-      <div class="toolbar">${[...years, 'alle'].map(y => `<button class="btn sm ${y === year ? 'dark' : ''}" data-y="${y}">${y === 'alle' ? 'Alle Jahre' : y}</button>`).join('')}</div>
-      <div class="grid g4" style="margin-bottom:16px">
-        <div class="card stat"><span>Einnahmen</span><b style="color:var(--ok)">${eur(inc)}</b></div>
-        <div class="card stat"><span>Ausgaben</span><b>${eur(exp)}</b></div>
-        <div class="card stat"><span>Saldo</span><b style="color:${inc - exp < 0 ? 'var(--red-text)' : 'var(--ok)'}">${eur(inc - exp)}</b></div>
-        <div class="card stat"><span>Offen</span><b>${inYear.filter(t => t.status === 'Offen').length}</b></div>
-      </div>
-      <div class="card" style="margin-bottom:16px"><h2>Nach Kategorie</h2>
-        ${Object.keys(cats).length ? Object.entries(cats).sort((a, b) => (b[1].inc + b[1].exp) - (a[1].inc + a[1].exp)).map(([k, v]) =>
-          `<div class="sum-row"><span>${esc(k)}</span><span>${v.inc ? `<b style="color:var(--ok)">+${eur(v.inc)}</b> ` : ''}${v.exp ? `<b>-${eur(v.exp)}</b>` : ''}</span></div>`).join('') : '<div class="muted">Noch keine Buchungen.</div>'}
-      </div>
-      <div class="toolbar">
-        ${['Alle', 'Einnahme', 'Ausgabe', 'Offen'].map(k => `<button class="btn sm ${k === kind ? 'dark' : ''}" data-k="${k}">${k === 'Alle' ? 'Alle' : k === 'Offen' ? 'Offen' : k + 'n'}</button>`).join('')}
-        <select class="input" id="f_cat" style="width:auto">${['Alle', ...new Set([...TX_CATEGORIES, ...App.cache.transactions.map(t => t.category).filter(Boolean)])].map(c => `<option ${c === cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-      </div>
-      <div class="table-wrap"><table><thead><tr><th>Datum</th><th>Beschreibung</th><th>Kategorie</th><th>Bezahlt von / an</th><th style="text-align:right">Betrag</th><th>Status</th><th>Beleg</th><th></th></tr></thead><tbody>
-      ${list.map(t => `<tr>
-        <td class="small" style="white-space:nowrap">${fmtDate(t.date)}</td>
-        <td><b>${esc(t.description || '')}</b></td>
-        <td class="small">${esc(t.category || '')}</td>
-        <td class="small">${esc(t.paid_by || (t.member_id ? fullName(byId(App.cache.members, t.member_id)) : ''))}</td>
-        <td style="text-align:right;white-space:nowrap"><b style="color:${t.kind === 'Einnahme' ? 'var(--ok)' : 'inherit'}">${t.kind === 'Einnahme' ? '+' : '-'}${eur(t.amount)}</b></td>
-        <td>${t.status === 'Offen' ? '<span class="badge warn">offen</span>' : '<span class="badge ok">erledigt</span>'}</td>
-        <td>${t.receipt ? `<a class="btn sm keep" href="${esc(t.receipt)}" target="_blank" rel="noopener">Ansehen</a>` : ''}</td>
-        <td class="actions"><button class="btn sm ghost" data-e="${t.id}">Bearbeiten</button></td></tr>`).join('')
-        || '<tr><td colspan="8" class="empty">Keine Buchungen in dieser Ansicht.</td></tr>'}
-      </tbody></table></div>`;
-    $$('[data-y]').forEach(b => b.onclick = () => { year = b.dataset.y; draw(); });
-    $$('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; draw(); });
-    $('#f_cat').onchange = e => { cat = e.target.value; draw(); };
-    const edit = async rec => { const r = await editRecord('transactions', F.transactions, rec, { newTitle: 'Neue Buchung', editTitle: 'Buchung bearbeiten' }); if (r) { await load('transactions', true); draw(); } };
-    $('#f_new').onclick = () => edit({ date: todayStr(), kind: 'Ausgabe', status: 'Erledigt' });
-    $$('[data-e]').forEach(b => b.onclick = () => edit(byId(App.cache.transactions, b.dataset.e)));
-    $('#f_csv').onclick = () => downloadCsv(`buchungen-${year}.csv`, ['Datum', 'Art', 'Betrag', 'Kategorie', 'Beschreibung', 'Bezahlt von / an', 'Status', 'Beleg'],
-      list.map(t => [fmtDate(t.date), t.kind, String(Number(t.amount) || 0).replace('.', ','), t.category, t.description, t.paid_by, t.status, t.receipt ? location.origin + t.receipt : '']));
   };
   draw();
 };

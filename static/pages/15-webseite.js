@@ -35,9 +35,8 @@ const SITE_TEXT_GROUPS = [
     { key: 'site_facility_facts', label: 'Eckdaten (eine pro Zeile)', type: 'textarea', rows: 6, full: true, placeholder: 'Reithalle 20 x 40 m' },
     { key: 'site_boarding_text', label: 'Einstellplätze (Pensionspferde)', type: 'textarea', rows: 4, full: true },
   ]],
-  ['Termine und Hallenplan', '/termine', [
+  ['Termine', '/termine', [
     { key: 'site_events_intro', label: 'Einleitung Termine (optional)', type: 'textarea', rows: 3, full: true, hint: 'Die Termine selbst kommen aus Veranstaltungen (Haken „auf der Webseite“).' },
-    { key: 'site_arena_public', label: 'Öffentlichen Hallenplan zeigen (/hallenplan)', type: 'check', hint: 'Zeigt die nächsten zwei Wochen mit Zeit, Ort und Art. Bei „Buchung“ ohne Titel, nie Namen.' },
   ]],
   ['Mitgliedschaft', '/mitgliedschaft', [
     { key: 'site_membership_text', label: 'Text zur Mitgliedschaft (auch auf der Startseite)', type: 'textarea', rows: 5, full: true, hint: 'Die Beiträge kommen aus Mitglieder > Beiträge > Beitragsarten.' },
@@ -127,7 +126,6 @@ App.pages.website = async (view, args) => {
             <li><b>Bilder</b>: Titelbilder der Seiten unter <a href="#/website/bilder">Bilder</a>.</li>
             <li><b>Schulpferde</b>: aus <a href="#/horses">Stall &gt; Pferde</a>, nur mit Haken „auf der Webseite“.</li>
             <li><b>Termine</b>: aus <a href="#/events">Veranstaltungen</a>, nur mit Haken „auf der Webseite“.</li>
-            <li><b>Hallenplan</b>: aus der <a href="#/arena">Hallenbelegung</a>, nur wenn unter Texte eingeschaltet.</li>
             <li><b>Beiträge</b>: aus <a href="#/fees">Beiträge &gt; Beitragsarten</a>.</li>
             <li><b>News</b>: aus <a href="#/news">News</a>.</li>
             <li><b>Anfragen</b> aus dem Kontaktformular: unter <a href="#/contacts">Anfragen</a>.</li>
@@ -264,7 +262,7 @@ App.pages.website = async (view, args) => {
           ${items.map((it, i) => `<tr class="${it.show ? '' : 'muted'}">
             <td class="nowrap"><button class="btn sm" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${esc(it.title)} nach oben">↑</button><button class="btn sm" data-mv="${i}" data-d="1" ${i < items.length - 1 ? '' : 'disabled'} aria-label="${esc(it.title)} nach unten">↓</button></td>
             <td><label class="check"><input type="checkbox" data-show="${i}" ${it.show ? 'checked' : ''}> <b>${esc(it.title)}</b></label>
-              ${it.key === 'hallenplan' ? '<div class="muted small">nur wenn der Hallenplan öffentlich ist (Texte)</div>' : ''}</td>
+</td>
             <td><input class="input" data-label="${i}" value="${esc(it.label)}" placeholder="${esc(it.title)}" maxlength="40" aria-label="Name im Menü für ${esc(it.title)}"></td>
             <td><label class="check"><input type="checkbox" data-btn="${i}" ${it.button ? 'checked' : ''} aria-label="${esc(it.title)} als Knopf"></label></td></tr>`).join('')}
           </tbody></table></div>
@@ -278,7 +276,7 @@ App.pages.website = async (view, args) => {
       $$('[data-show]').forEach(c => c.onchange = () => { items[c.dataset.show].show = c.checked; draw(); });
       $$('[data-btn]').forEach(c => c.onchange = () => { items[c.dataset.btn].button = c.checked; });
       $$('[data-label]').forEach(c => c.oninput = () => { items[c.dataset.label].label = c.value; });
-      $('#mn_reset').onclick = () => { items = ['', 'verein', 'reitunterricht', 'pferde', 'anlage', 'termine', 'hallenplan', 'news', 'mitgliedschaft', 'kontakt'].map(k => items.find(x => x.key === k)).filter(Boolean)
+      $('#mn_reset').onclick = () => { items = ['', 'verein', 'reitunterricht', 'pferde', 'anlage', 'termine', 'news', 'mitgliedschaft', 'downloads', 'kontakt'].map(k => items.find(x => x.key === k)).filter(Boolean)
         .map(x => ({ ...x, show: true, label: '', button: x.key === 'kontakt' })); draw(); };
       $('#mn_save').onclick = async () => {
         try { data = await api('website', 'PUT', { nav: items.map(({ key, show, label, button }) => ({ key, show, label, button })) }); items = data.nav.map(x => ({ ...x })); toast('Menü gespeichert'); draw(); }

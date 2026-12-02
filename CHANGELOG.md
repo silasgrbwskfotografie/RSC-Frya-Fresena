@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.8
+
+- Ausgebaut: Finanzen > Buchungen (Einnahmen und Ausgaben), das Übersichts-Widget „Finanzen“ und „Bezahlte buchen“ bei den Beiträgen.
+  Beiträge, Boxenmiete und das Recht „Finanzen“ bleiben. Schon gebuchte Beiträge lassen sich wieder ändern.
+- Ausgebaut: Hallenbelegung im Hub (Seite, Widget, Wochenkalender, Knopf „Halle belegen“) und der öffentliche Hallenplan. /hallenplan leitet auf /termine.
+- Die Daten (Buchungen, Belegungen) bleiben in der Datenbank und im Backup, sind über den Hub und die API aber nicht mehr erreichbar.
+
 ## 1.7.2
 
 - News: Hinweis „Bitte keine Namen von Kindern und Jugendlichen“ steht jetzt auch im Block-Editor (vorher nur beim ausgeblendeten Textfeld).

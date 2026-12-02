@@ -1,7 +1,7 @@
 """
 RSC Frya Fresena Hub
 Öffentliche Webseite und Vereinsverwaltung des Reitvereins RSC Frya Fresena e. V.:
-Mitglieder, Beiträge, Pferde, Stall, Reitunterricht, Hallenbelegung, Veranstaltungen, Medien, Finanzen.
+Mitglieder, Beiträge, Pferde, Stall, Reitunterricht, Veranstaltungen, Medien.
 
 Betrieb auf dem Server: siehe deploy/DEPLOY.md (Docker Compose mit Caddy und HTTPS).
 Benötigt nur Python 3.10+ (keine zusätzlichen Pakete).
@@ -51,7 +51,7 @@ import urllib.error
 
 import website   # öffentliche Webseite (website.py, gleiche Ordnerebene)
 
-VERSION = "1.7.2"
+VERSION = "1.8"
 APP_NAME = "RSC Frya Fresena Hub"
 ENV = os.environ.get
 HOST = ENV("TMH_HOST", "127.0.0.1")
@@ -431,7 +431,6 @@ DEFAULT_SETTINGS = {
     "site_facility_facts": "",                 # Eckdaten der Anlage, eine pro Zeile
     "site_boarding_text": "",                  # Einstellplätze (Pensionspferde)
     "site_events_intro": "",
-    "site_arena_public": "",                   # 1 = öffentlicher Hallenplan unter /hallenplan
     "site_membership_text": "",
     "site_membership_form": "",                # Beitrittsantrag: Datei aus der Mediathek (/media/...), PDF
     "site_address": "",
@@ -496,12 +495,13 @@ TABLE_AREA = {
     "horses": "stall", "horse_health": "stall", "boxes": "stall", "boarding_contracts": "stall",
     "lesson_groups": "unterricht", "lesson_participants": "unterricht", "lesson_attendance": "unterricht", "arena_bookings": "unterricht", "trial_signups": "unterricht",
     "events": "veranstaltungen", "event_entries": "veranstaltungen", "event_helpers": "veranstaltungen",
-    "transactions": "finanzen",
     "media": "medien", "articles": "medien", "nl_groups": "medien",
     "documents": "verein",
     "mail_lists": "postfach",
     "hub_plans": "admin", "admin_notes": "admin",   # kein Bereich: nur Admins (siehe ADMIN_TABLES)
 }
+# Ausgebaut (1.8): Tabellen bleiben in der Datenbank und im Backup, sind aber über die API nicht mehr erreichbar
+RETIRED_TABLES = {"transactions", "arena_bookings"}
 ADMIN_TABLES = {"hub_plans", "admin_notes"}   # nur für Admins lesbar und änderbar, unabhängig von Gruppenrechten
 # Tabellen, die mehrere Bereiche verwalten dürfen: es zählt das höchste Recht dieser Bereiche
 TABLE_AREAS_ANY = {
@@ -510,11 +510,10 @@ TABLE_AREAS_ANY = {
     "duties": ("mitglieder", "stall", "veranstaltungen"),
     "contact_requests": ("mitglieder", "verein", "unterricht", "stall"),
     "documents": ("verein", "medien"),   # Dokumente pflegen: Verein oder Medien
-    "arena_bookings": ("unterricht", "stall", "veranstaltungen"),
     "trial_signups": ("unterricht", "mitglieder"),
 }
 # Nachschlage-Tabellen: lesbar für alle, die irgendeinen Bereich sehen (Auswahllisten: Pferd, Mitglied, Veranstaltung)
-SHARED_READ = {"members", "horses", "boxes", "events", "lesson_groups", "fee_types", "media", "arena_bookings", "documents"}   # documents: interne Dokumente für alle im Hub
+SHARED_READ = {"members", "horses", "boxes", "events", "lesson_groups", "fee_types", "media", "documents"}   # documents: interne Dokumente für alle im Hub
 # Felder, die nur mit Finanz-Leserecht sichtbar sind
 FINANCE_FIELDS = {"boxes": ("rent",)}
 # Felder, die nur mit Leserecht im eigenen Bereich sichtbar sind (nicht über SHARED_READ): Kontaktdaten der Mitglieder
@@ -526,7 +525,7 @@ WRITE_FIELDS = {"boarding_contracts": ("email", "phone"), "events": ("signup_pas
 # Tabellen, die überhaupt nur mit Schreibrecht im Bereich lesbar sind
 WRITE_ONLY_TABLES = set()
 # Felder, die nur der Server setzt (beim Speichern über die API verworfen)
-SERVER_FIELDS = {"fee_payments": ("booked_tx",), "arena_bookings": ("user_id",)}
+SERVER_FIELDS = {"fee_payments": ("booked_tx",)}
 # Dateien aus data/media, die der Browser direkt anzeigen darf. Alles andere wird als Download ausgeliefert.
 # Uploads (/api/upload): nur bekannte Dateitypen, erkannt am echten Inhalt (nicht an Endung oder Angabe des Browsers), Grenze je Art in MB.
 # HTML, SVG, Skripte und Programme werden nie angenommen.
@@ -1661,51 +1660,6 @@ def public_events():
             for r in rows if r["title"]]
 
 
-def arena_expand(rows, start, end):
-    """Belegungen (auch wöchentliche Wiederholungen) im Zeitraum start..end (ISO-Daten) als Einzeltermine."""
-    out = []
-    for r in rows:
-        d0 = r["date"] or ""
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d0):
-            continue
-        until = r["repeat_until"] if re.fullmatch(r"\d{4}-\d{2}-\d{2}", r["repeat_until"] or "") else d0
-        d = date.fromisoformat(d0)
-        while d.isoformat() <= min(until, end):
-            if d.isoformat() >= start:
-                out.append((d.isoformat(), r))
-            d += timedelta(days=7)
-    return sorted(out, key=lambda x: (x[0], x[1]["start"] or ""))
-
-
-def public_arena(days=14):
-    """Öffentlicher Hallenplan (nur wenn site_arena_public = 1): Ort, Datum, Zeit, Art und Titel, nie Namen."""
-    start = date.today().isoformat()
-    end = (date.today() + timedelta(days=days)).isoformat()
-    with db() as conn:
-        if get_setting(conn, "site_arena_public") != "1":
-            return []
-        rows = conn.execute("SELECT * FROM arena_bookings WHERE public=1 AND date <= ? AND IFNULL(NULLIF(repeat_until,''), date) >= ?", (end, start)).fetchall()
-    return [{"date": d, "place": r["place"] or "", "start": r["start"] or "", "end": r["end"] or "", "kind": r["kind"] or "",
-             "title": (r["title"] or "")[:60] if r["kind"] != "Buchung" else ""} for d, r in arena_expand(rows, start, end)]
-
-
-def arena_conflict(conn, data, rid=None):
-    """Überschneidung einer Belegung am selben Ort (auch mit Wiederholungen) -> Text des Konflikts, sonst leer."""
-    place, d0, s, e = data.get("place") or "", data.get("date") or "", data.get("start") or "", data.get("end") or ""
-    if not (place and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d0) and re.fullmatch(r"\d{2}:\d{2}", s) and re.fullmatch(r"\d{2}:\d{2}", e)):
-        return ""
-    if e <= s:
-        return "Das Ende muss nach dem Beginn liegen."
-    until = data.get("repeat_until") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", data.get("repeat_until") or "") else d0
-    mine = {d for d, _ in arena_expand([{"date": d0, "repeat_until": until, "start": s}], d0, until)}
-    rows = conn.execute("SELECT * FROM arena_bookings WHERE place=? AND id != ? AND date <= ? AND IFNULL(NULLIF(repeat_until,''), date) >= ?",
-                        (place, rid or 0, until, d0)).fetchall()
-    for d, r in arena_expand(rows, d0, until):
-        if d in mine and (r["start"] or "") < e and s < (r["end"] or ""):
-            return f"{place} ist am {d[8:]}.{d[5:7]}. von {r['start']} bis {r['end']} schon belegt ({r['kind'] or 'Buchung'}{': ' + r['title'] if r['title'] else ''})."
-    return ""
-
-
 def fee_plan(members, fee_types, existing):
     """Welche Beitragsforderungen fehlen? members: Zeilen mit id, status, fee_type_id, family; fee_types: {id: Zeile};
     existing: Mitglieds-IDs, die für den Zeitraum schon eine Forderung haben. Liefert [(member_id, betrag)].
@@ -1840,8 +1794,8 @@ def web_layout(conn):
 
 # ---------------------------------------------------------------- Menü der Webseite (Hub > Webseite > Menü)
 NAV_BUILTIN = [("", "Start"), ("verein", "Verein"), ("reitunterricht", "Reitunterricht"), ("pferde", "Schulpferde"), ("anlage", "Anlage"),
-               ("termine", "Termine"), ("hallenplan", "Hallenplan"), ("news", "News"), ("mitgliedschaft", "Mitgliedschaft"), ("downloads", "Downloads"), ("kontakt", "Kontakt")]
-NAV_HIDDEN_DEFAULT = set()   # ohne Einstellung nicht im Menü (Hallenplan erscheint ohnehin nur mit site_arena_public = 1, siehe public_nav)
+               ("termine", "Termine"), ("news", "News"), ("mitgliedschaft", "Mitgliedschaft"), ("downloads", "Downloads"), ("kontakt", "Kontakt")]
+NAV_HIDDEN_DEFAULT = set()   # ohne Einstellung nicht im Menü
 NAV_BUTTON_DEFAULT = {"kontakt"}
 SOCIAL_HOSTS = {"site_social_instagram": ("instagram.com",), "site_social_facebook": ("facebook.com", "fb.com"), "site_social_tiktok": ("tiktok.com",)}
 
@@ -1903,13 +1857,12 @@ def social_url(key, url):
 
 
 def public_nav():
-    """Menü für website.layout: sichtbare Einträge (Hallenplan nur, wenn er öffentlich ist) und die Social-Media-Symbole."""
+    """Menü für website.layout: sichtbare Einträge und die Social-Media-Symbole."""
     with db() as conn:
         items = web_nav(conn)
-        arena = get_setting(conn, "site_arena_public") == "1"
         social = [(k[12:], social_url(k, get_setting(conn, k))) for k in SOCIAL_HOSTS]
     out = [{"href": "/" + it["key"], "label": it["label"] or it["title"], "button": it["button"], "slug": it["key"]}
-           for it in items if it["show"] and (it["key"] != "hallenplan" or arena)]
+           for it in items if it["show"]]
     return {"items": out, "social": [{"kind": k, "url": u} for k, u in social if u]}
 
 
@@ -3988,14 +3941,11 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 self.frame_ok = False
         info = public_info()
-        if slug == "hallenplan" and info.get("site_arena_public") != "1":   # nicht öffentlich: website.py zeigt die 404-Seite
-            status = 404
         data = {"info": info, "site": public_site(), "base": self.base_url(), "nav": public_nav(),
                 "articles": public_articles() if slug in ("", "news") else [], "article": article, "nl": nl,
                 "horses": public_horses() if slug in ("", "pferde", "reitunterricht") else [],
                 "fees": public_fees() if slug == "mitgliedschaft" else [],
                 "events": public_events() if slug in ("", "termine") else [],
-                "arena": public_arena() if slug == "hallenplan" else [],
                 "trial": public_trial() if slug == "kontakt" else {}, "event": event,
                 "documents": public_documents() if slug in ("downloads", "mitgliedschaft") else [],
                 "membership_form": public_file(info.get("site_membership_form"), share_key()) if slug == "mitgliedschaft" else ""}
@@ -4564,23 +4514,6 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error": "Bitte einen Zeitraum (z. B. 2027) und ein gültiges Fälligkeitsdatum angeben."}, 400)
                 created, skipped = fee_generate(period, due, self.user)
                 return self.send_json({"ok": True, "created": created, "skipped": skipped})
-            if name == "fees" and method == "POST" and p[1:] == ["book"]:
-                # Sammelbuchung: alle bezahlten, noch nicht gebuchten Beiträge als eine Einnahme in den Finanzen
-                if not can("finanzen", 2):
-                    return self.deny("Für Buchungen braucht es Bearbeiten-Rechte bei Finanzen.")
-                with db() as conn:
-                    rows = conn.execute("SELECT id, amount FROM fee_payments WHERE paid=1 AND booked_tx IS NULL AND amount IS NOT NULL").fetchall()
-                    if not rows:
-                        return self.send_json({"error": "Es gibt keine neuen bezahlten Beiträge."}, 400)
-                    now = datetime.now().isoformat(timespec="seconds")
-                    vals = {"date": now[:10], "kind": "Einnahme", "category": "Mitgliedsbeiträge",
-                            "description": f"Mitgliedsbeiträge: {len(rows)} Zahlung{'en' if len(rows) > 1 else ''}",
-                            "amount": round(sum(r["amount"] or 0 for r in rows), 2), "status": "Erledigt", "paid_by": "Mitglieder",
-                            "notes": "Beiträge: " + ", ".join(f"#{r['id']}" for r in rows), "created_at": now, "updated_at": now}
-                    cur = conn.execute(f"INSERT INTO transactions ({', '.join(vals)}) VALUES ({', '.join('?' for _ in vals)})", list(vals.values()))
-                    conn.execute(f"UPDATE fee_payments SET booked_tx=? WHERE id IN ({', '.join('?' for _ in rows)})", [cur.lastrowid, *[r["id"] for r in rows]])
-                    audit(conn, user, "neu", "transactions", cur.lastrowid, vals["description"], {"Betrag": vals["amount"], "Beiträge": vals["notes"]})
-                return self.send_json({"ok": True, "transaction_id": cur.lastrowid, "amount": vals["amount"], "count": len(rows)})
             if name == "postfach":
                 return self.api_postfach(method, p[1:], user, can)
             if name == "mailtasks":
@@ -4600,7 +4533,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.deny("Nur für Admins.")
                 return self.api_migrate(method, p[1:], user)
 
-            if name in TABLES:
+            if name in TABLES and name not in RETIRED_TABLES:
                 area = TABLE_AREA.get(name)
                 lvl = max(perms.get(a, 0) for a in TABLE_AREAS_ANY.get(name, (area,)))
                 if name in ADMIN_TABLES:
@@ -5669,11 +5602,6 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error": "Links müssen mit https:// beginnen oder auf eine Datei im Hub zeigen."}, 400)
                 for f in hide + SERVER_FIELDS.get(table, ()):
                     vals.pop(f, None)
-                if table == "arena_bookings":
-                    clash = arena_conflict(conn, vals)
-                    if clash:
-                        return self.send_json({"error": clash}, 409)
-                    vals["user_id"] = (getattr(self, "user", None) or {}).get("id")
                 vals["created_at"] = now
                 vals["updated_at"] = now
                 cols = ", ".join(f'"{k}"' for k in vals)
@@ -5692,12 +5620,6 @@ class Handler(BaseHTTPRequestHandler):
                     vals.pop(f, None)
                 vals["updated_at"] = now
                 old = conn.execute(f'SELECT * FROM "{table}" WHERE id=?', (rid,)).fetchone()
-                if table == "fee_payments" and old and old["booked_tx"] and any(k in vals and str(vals[k] or "") != str(old[k] or "") for k in ("paid", "amount")):
-                    return self.send_json({"error": "Dieser Beitrag ist schon in den Finanzen gebucht, Betrag und „bezahlt“ lassen sich nicht mehr ändern."}, 400)
-                if table == "arena_bookings" and old:
-                    clash = arena_conflict(conn, {**row_dict(old), **vals}, rid)
-                    if clash:
-                        return self.send_json({"error": clash}, 409)
                 sets = ", ".join(f'"{k}"=?' for k in vals)
                 conn.execute(f'UPDATE "{table}" SET {sets} WHERE id=?', list(vals.values()) + [rid])
                 r = conn.execute(f'SELECT * FROM "{table}" WHERE id=?', (rid,)).fetchone()
@@ -5710,8 +5632,6 @@ class Handler(BaseHTTPRequestHandler):
 
             if method == "DELETE" and rid is not None:
                 old = conn.execute(f'SELECT * FROM "{table}" WHERE id=?', (rid,)).fetchone()
-                if table == "fee_payments" and old and old["booked_tx"]:
-                    return self.send_json({"error": "Dieser Beitrag ist schon in den Finanzen gebucht und kann nicht gelöscht werden."}, 400)
                 if old:
                     audit(conn, getattr(self, "user", None), "gelöscht", table, rid, audit_label(old),
                           {k: audit_short(v) for k, v in row_dict(old).items() if k not in AUDIT_SKIP and v not in (None, "")})
@@ -6087,10 +6007,7 @@ class Handler(BaseHTTPRequestHandler):
             q = lambda sql, a=(): [row_dict(r) for r in conn.execute(sql, a)]
             res["next_events"] = q("SELECT id, title, kind, date, end_date, time, place, entry_deadline FROM events WHERE IFNULL(end_date, date) >= ? "
                                    "ORDER BY date, time LIMIT 6", (today,))
-            if lv("unterricht", "stall", "veranstaltungen") >= 1:
-                rows = conn.execute("SELECT * FROM arena_bookings WHERE date <= ? AND IFNULL(NULLIF(repeat_until,''), date) >= ?", (today, today)).fetchall()
-                res["arena_today"] = [{"place": r["place"], "start": r["start"], "end": r["end"], "kind": r["kind"], "title": r["title"]}
-                                      for _, r in arena_expand(rows, today, today)]
+            if lv("unterricht") >= 1:
                 res["lessons_today"] = q("SELECT id, name, kind, time, place, instructor FROM lesson_groups WHERE active=1 AND weekday=? ORDER BY time",
                                          (str(date.today().isoweekday()),))
             if lv("stall") >= 1:
@@ -6112,12 +6029,6 @@ class Handler(BaseHTTPRequestHandler):
                 res["counts"]["contacts"] = conn.execute("SELECT COUNT(*) FROM contact_requests WHERE IFNULL(status,'Neu')='Neu'").fetchone()[0]
             if lv("unterricht") >= 1:
                 res["counts"]["lessons"] = conn.execute("SELECT COUNT(*) FROM lesson_groups WHERE active=1").fetchone()[0]
-            if perms.get("finanzen", 0) >= 1:
-                y = today[:4]
-                inc = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE kind='Einnahme' AND substr(date, 1, 4)=?", (y,)).fetchone()[0]
-                exp = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE kind='Ausgabe' AND substr(date, 1, 4)=?", (y,)).fetchone()[0]
-                res["finance"] = {"year": y, "income": inc, "expense": exp,
-                                  "open": conn.execute("SELECT COUNT(*) FROM transactions WHERE status='Offen'").fetchone()[0]}
         return self.send_json(res)
 
 

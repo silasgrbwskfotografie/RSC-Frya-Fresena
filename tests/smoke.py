@@ -56,7 +56,7 @@ for path in ("/", "/verein", "/reitunterricht", "/pferde", "/anlage", "/termine"
     check("script-src 'self'" in h.get("Content-Security-Policy", ""), f"CSP Webseite {path}")
     check(b"noindex" in b, f"Webseite {path} noindex (Standard)")
 st, h, b = req("/hallenplan")
-check(st == 404, "Hallenplan ohne Freigabe nicht öffentlich")
+check(st == 301 and h.get("Location", "").startswith("/termine"), "Hallenplan leitet auf Termine")
 st, h, b = req("/termine/999999")
 check(st == 404, "Termin ohne Anmeldung nicht erreichbar")
 st, h, b = req("/robots.txt")
@@ -85,9 +85,12 @@ for src in re.findall(rb'<script src="([^"]+)"', b):
 st, h, b = req("/api/me")
 check(st == 200 and json.loads(b)["is_admin"], "Eigenes Konto")
 for path in ("/api/dashboard", "/api/navcounts", "/api/settings", "/api/admin/info", "/api/admin/errors",
-             "/api/me/sessions", "/api/trial", "/api/trial_signups", "/api/documents", "/api/members", "/api/horses", "/api/arena_bookings", "/api/lesson_groups", "/api/events", "/api/fee_types"):
+             "/api/me/sessions", "/api/trial", "/api/trial_signups", "/api/documents", "/api/members", "/api/horses", "/api/lesson_groups", "/api/events", "/api/fee_types"):
     st, h, b = req(path)
     check(st == 200, f"API {path}")
+for path, m in (("/api/transactions", "GET"), ("/api/arena_bookings", "GET"), ("/api/fees/book", "POST")):
+    st, h, b = req(path, m, {} if m == "POST" else None, {"X-TMH": "1"})
+    check(st == 404, f"Ausgebaut: {m} {path}")
 st, h, b = req("/api/members", "POST", {"first_name": "Test"})
 check(st == 403, "Schreiben ohne X-TMH abgelehnt")
 st, h, b = req("/api/members", "POST", {"first_name": "Test", "last_name": "Person", "status": "Aktiv"}, {"X-TMH": "1"})

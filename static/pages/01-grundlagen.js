@@ -183,18 +183,6 @@ const F = {
     { key: 'active', label: 'Aktiv', type: 'check', default: 1 },
     { key: 'notes', label: 'Notizen', type: 'textarea', rows: 2 },
   ],
-  arena_bookings: [
-    { key: 'place', label: 'Ort', type: 'select', options: () => places() },
-    { key: 'kind', label: 'Art', type: 'select', options: BOOKING_KINDS },
-    { key: 'date', label: 'Datum', type: 'date', default: todayStr() },
-    { key: 'start', label: 'Von', type: 'time' },
-    { key: 'end', label: 'Bis', type: 'time' },
-    { key: 'repeat_until', label: 'Wöchentlich wiederholen bis', type: 'date', hint: 'Leer = nur dieser Tag.' },
-    { key: 'title', label: 'Titel', placeholder: 'z. B. Springstunde, Hallenboden abziehen' },
-    { key: 'booked_by', label: 'Gebucht für / von' },
-    { key: 'public', label: 'Im öffentlichen Hallenplan zeigen', type: 'check', default: 1, hint: 'Öffentlich nur Zeit und Art, bei „Buchung“ ohne Titel, nie Namen.' },
-    { key: 'notes', label: 'Notizen', type: 'textarea', rows: 2 },
-  ],
   events: [
     { key: 'title', label: 'Titel', full: true },
     { key: 'kind', label: 'Art', type: 'select', options: EVENT_KINDS },
@@ -258,16 +246,6 @@ function dueBadge(d) {
   if (n < 0) return badge(`überfällig seit ${-n} Tag${n === -1 ? '' : 'en'}`, 'red');
   if (n <= 14) return badge(n === 0 ? 'heute' : `in ${n} Tag${n === 1 ? '' : 'en'}`, 'warn');
   return badge(fmtDate(d), '');
-}
-/* Belegungen (mit wöchentlicher Wiederholung) im Zeitraum als Einzeltermine, wie arena_expand im Server */
-function expandArena(rows, start, end) {
-  const out = [];
-  for (const r of rows) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date || '')) continue;
-    const until = /^\d{4}-\d{2}-\d{2}$/.test(r.repeat_until || '') ? r.repeat_until : r.date;
-    for (let d = r.date; d <= until && d <= end; d = addDays(d, 7)) if (d >= start) out.push({ ...r, day: d });
-  }
-  return out.sort((a, b) => a.day.localeCompare(b.day) || (a.start || '').localeCompare(b.start || ''));
 }
 /* CSV-Download (erste Zeile = Spaltennamen, UTF-8 mit BOM für Excel) */
 function downloadCsv(filename, header, rows) {

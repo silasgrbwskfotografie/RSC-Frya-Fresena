@@ -43,7 +43,7 @@ async function load(table, force = false) {
 function invalidate(...tables) { tables.forEach(t => delete App.cache[t]); }
 async function loadAll(...tables) { return Promise.all(tables.map(t => load(t))); }
 
-const APP_VERSION = '1.7.2';
+const APP_VERSION = '1.8';
 async function checkVersion() {
   try {
     const info = await api('');
@@ -60,8 +60,8 @@ const PAGE_AREA = {
   newsletter: 'medien', media: 'medien', website: 'medien', news: 'medien',
   members: 'mitglieder', fees: 'mitglieder|finanzen', duties: 'mitglieder|stall|veranstaltungen', contacts: 'mitglieder|verein|unterricht|stall',
   horses: 'stall', boxes: 'stall', boarding: 'stall|finanzen',
-  lessons: 'unterricht', trial: 'unterricht|mitglieder', arena: 'unterricht|stall|veranstaltungen', events: 'veranstaltungen',
-  finance: 'finanzen', documents: 'verein|mitglieder|finanzen|unterricht|stall|veranstaltungen|medien',
+  lessons: 'unterricht', trial: 'unterricht|mitglieder', events: 'veranstaltungen',
+  documents: 'verein|mitglieder|finanzen|unterricht|stall|veranstaltungen|medien',
   accounts: 'admin', groups: 'admin', emails: 'admin', notes: 'admin', settings: 'admin', log: 'admin', admin: 'admin', wartung: 'wartung', postfach: 'postfach|ownmail',
 };
 function can(area, lvl = 1) {
@@ -216,7 +216,7 @@ const TAB_ICONS = {
 };
 // Symbole für Seiten aus dem Menü, die man sich in die eigene Tab-Leiste legen kann (sonst ein Punkt)
 const PAGE_ICONS = { dashboard: 'home', documents: 'book', postfach: 'mail', newsletter: 'send', media: 'img', members: 'team', fees: 'card', duties: 'check', finance: 'euro', profile: 'user',
-  horses: 'horse', boxes: 'box', boarding: 'book', lessons: 'star', trial: 'check', arena: 'arena', events: 'trophy',
+  horses: 'horse', boxes: 'box', boarding: 'book', lessons: 'star', trial: 'check', events: 'trophy',
   website: 'web', news: 'news', notes: 'note', settings: 'gear', admin: 'tool', contacts: 'inbox', accounts: 'user', groups: 'key', emails: 'mail', wartung: 'tool', log: 'list' };
 const navText = a => [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();   // Name ohne Symbol und Zahl
 /* Symbol vor jeden Menüpunkt (einmalig) */
@@ -236,8 +236,8 @@ function themeSet(t) {
   renderSideFoot(); renderTopnav();
 }
 // Kurze Namen für die schmale Leiste
-const TAB_LABELS = { dashboard: 'Start', documents: 'Dokumente', postfach: 'Mail', media: 'Medien', members: 'Mitglieder', finance: 'Finanzen', fees: 'Beiträge', duties: 'Dienste',
-  horses: 'Pferde', boxes: 'Boxen', boarding: 'Einsteller', lessons: 'Stunden', trial: 'Probe', arena: 'Halle', events: 'Termine', profile: 'Profil', website: 'Webseite', contacts: 'Anfragen' };
+const TAB_LABELS = { dashboard: 'Start', documents: 'Dokumente', postfach: 'Mail', media: 'Medien', members: 'Mitglieder', fees: 'Beiträge', duties: 'Dienste',
+  horses: 'Pferde', boxes: 'Boxen', boarding: 'Einsteller', lessons: 'Stunden', trial: 'Probe', events: 'Termine', profile: 'Profil', website: 'Webseite', contacts: 'Anfragen' };
 /* Alle Seiten, die die Person im Menü sieht (für die eigene Tab-Leiste) */
 function tabChoices() {
   return $$('#nav a[data-page]').filter(a => a.style.display !== 'none').map(a => {
@@ -248,12 +248,10 @@ function tabChoices() {
 const TAB_CANDIDATES = [
   { page: 'dashboard', href: '#/', label: 'Start', icon: 'home' },
   { page: 'postfach', href: '#/postfach', label: 'Mail', icon: 'mail', area: 'postfach|ownmail' },
-  { page: 'arena', href: '#/arena', label: 'Halle', icon: 'arena', area: 'unterricht|stall|veranstaltungen' },
   { page: 'horses', href: '#/horses', label: 'Pferde', icon: 'horse', area: 'stall' },
   { page: 'lessons', href: '#/lessons', label: 'Stunden', icon: 'star', area: 'unterricht' },
   { page: 'events', href: '#/events', label: 'Termine', icon: 'trophy', area: 'veranstaltungen' },
   { page: 'members', href: '#/members', label: 'Mitglieder', icon: 'team', area: 'mitglieder' },
-  { page: 'finance', href: '#/finance', label: 'Finanzen', icon: 'euro', area: 'finanzen' },
   { page: 'profile', href: '#/profile', label: 'Profil', icon: 'user' },
 ];
 const tabIcon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICONS[k]}</svg>`;

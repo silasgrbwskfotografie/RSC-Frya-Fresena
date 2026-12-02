@@ -100,19 +100,9 @@ members = [
 check(server.fee_plan(members, fts, set()) == [(1, 120.0), (2, 200.0), (5, 120.0)], "Beiträge Plan")
 check(server.fee_plan(members, fts, {1, 2}) == [(5, 120.0)], "Beiträge nichts doppelt")
 
-# Hallenbelegung: Überschneidung auch mit wöchentlicher Wiederholung
-monday = date.today() + timedelta(days=7 - date.today().weekday())
-with server.db() as conn:
-    conn.execute("INSERT INTO arena_bookings (place, date, start, end, kind, repeat_until, public) VALUES (?,?,?,?,?,?,1)",
-                 ("Reithalle", monday.isoformat(), "17:00", "18:00", "Unterricht", (monday + timedelta(days=28)).isoformat()))
-    later = (monday + timedelta(days=14)).isoformat()
-    check(server.arena_conflict(conn, {"place": "Reithalle", "date": later, "start": "17:30", "end": "18:30"}), "Halle belegt (Wiederholung)")
-    check(not server.arena_conflict(conn, {"place": "Reithalle", "date": later, "start": "18:00", "end": "19:00"}), "Halle frei danach")
-    check(not server.arena_conflict(conn, {"place": "Reitplatz", "date": later, "start": "17:30", "end": "18:30"}), "anderer Ort frei")
-    check(server.arena_conflict(conn, {"place": "Reithalle", "date": later, "start": "19:00", "end": "18:00"}) != "", "Ende vor Beginn")
-    check(server.public_arena() == [], "Hallenplan ohne Freigabe leer")
-    server.set_setting(conn, "site_arena_public", "1")
-check(server.public_arena() and all("booked_by" not in a for a in server.public_arena()), "Hallenplan öffentlich ohne Namen")
+# Ausgebaut (1.8): Hallenbelegung und Finanz-Buchungen, Daten bleiben in der Datenbank
+check({"transactions", "arena_bookings"} <= set(server.TABLES) and server.RETIRED_TABLES == {"transactions", "arena_bookings"}, "Ausgebaute Tabellen bleiben, API gesperrt")
+check("hallenplan" not in website.PAGES and website.REDIRECTS.get("hallenplan") == "/termine", "Hallenplan leitet auf Termine")
 
 # Probereiten: ohne Einstellung zwei Vorschläge ohne Zeiten (keine Termine), Voltigieren nur mit Schalter, gesperrte Tage fallen weg
 import json  # noqa: E402
@@ -160,7 +150,7 @@ check(wp == d64("DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27m
 
 # Webseite: jede Seite mit leeren Daten bauen, ohne externe Quellen
 data = {"info": server.public_info(), "site": server.public_site(), "base": "https://example.org", "nav": server.public_nav(),
-        "articles": [], "horses": [], "fees": [], "events": [], "arena": server.public_arena(), "membership_form": ""}
+        "articles": [], "horses": [], "fees": [], "events": [], "membership_form": ""}
 check("data-pow" in website.render("kontakt", data) and "data-pow" in website.render("newsletter", data), "Formulare mit Mensch-Abfrage")
 check("Ich bin ein Mensch" in website.render("kontakt", data, "mensch"), "Hinweis Mensch-Abfrage")
 check(hashlib.sha256(server.LEGAL_DATENSCHUTZ.encode()).hexdigest() not in server.OLD_LEGAL_DATENSCHUTZ, "Datenschutz aktuell nicht als alt markiert")

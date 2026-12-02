@@ -7,7 +7,7 @@ App.pages.settings = async (view) => {
     { key: 'club_name', label: 'Vereinsname' },
     { key: 'club_short', label: 'Kurzname', hint: 'Steht oben in der Seitenleiste.' },
     { key: 'instagram', label: 'Instagram-Name des Vereins (optional)', hint: 'Ohne @. Nur für Rechtstexte ({Instagram}).' },
-    { key: 'arena_places', label: 'Orte für Unterricht und Belegung (einer pro Zeile)', type: 'textarea', rows: 3, hint: 'z. B. Reithalle, Reitplatz, Longierzirkel. Ein umbenannter Ort ändert bestehende Belegungen nicht mit.' },
+    { key: 'arena_places', label: 'Orte für den Unterricht (einer pro Zeile)', type: 'textarea', rows: 3, hint: 'z. B. Reithalle, Reitplatz, Longierzirkel. Auswahl bei den Reitstunden.' },
     { key: 'work_hours_default', label: 'Pflicht-Arbeitsstunden je Mitglied und Jahr', type: 'number', hint: 'Leer = keine Pflichtstunden. Abweichungen je Mitglied unter Mitglieder.' },
     { key: 'health_remind_days', label: 'Erinnerung an Impfung, Schmied, Wurmkur: Tage vorher', type: 'number', hint: 'Zusätzlich am Tag selbst. Wer die Benachrichtigung unter „Mein Profil“ wählt, bekommt eine Mail.' },
   ];

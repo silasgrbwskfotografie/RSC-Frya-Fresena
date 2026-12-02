@@ -21,7 +21,7 @@ Nichts davon ist erfunden: Wo eine Angabe fehlt, steht ein Platzhalter. Gepflegt
 | Beitragsarten mit Beträgen | Mitgliedschaft | Mitglieder > Beiträge > Beitragsarten |
 | Beitrittsantrag als PDF | Mitgliedschaft | Webseite > Texte > Mitgliedschaft |
 | Fotos für die Titelbilder (Start, Verein, Unterricht, Pferde, Anlage, Termine, News, Mitgliedschaft, Kontakt) | jeweilige Seite, ohne Foto Fläche in Vereinsfarbe mit Platzhalter | Webseite > Bilder |
-| Orte für Unterricht und Belegung (vorbelegt: Reithalle, Reitplatz) | Hallenbelegung, Reitstunden | Einstellungen (Reitbetrieb) |
+| Orte für den Unterricht (vorbelegt: Reithalle, Reitplatz) | Reitstunden | Einstellungen (Reitbetrieb) |
 | Pflicht-Arbeitsstunden je Mitglied | Arbeitsdienste | Einstellungen (Reitbetrieb) |
 | Social-Media-Kanäle (falls vorhanden) | Menü, Footer | Webseite > Menü |
 

@@ -3,9 +3,8 @@
    Auswahl, Reihenfolge und Breite der Widgets je Konto (users.dash_layout); die Schlüssel in W bleiben gleich, damit gespeicherte Auswahlen gelten. */
 App.pages.dashboard = async (view) => {
   const stall = can('stall'), unterricht = can('unterricht'), medien = can('medien');
-  const belegung = can('unterricht|stall|veranstaltungen');
   const contactsOk = can('mitglieder|verein|unterricht|stall');
-  const [dash, bookings] = await Promise.all([api('dashboard'), belegung ? load('arena_bookings', true).catch(() => []) : []]);
+  const dash = await api('dashboard');
   const me = App.me;
   const c = dash.counts || {};
 
@@ -17,7 +16,6 @@ App.pages.dashboard = async (view) => {
   if (c.contacts) notes.push(`${c.contacts} neue Anfrage${c.contacts > 1 ? 'n' : ''} über die Webseite. <a class="btn sm" href="#/contacts">Ansehen</a>`);
   (dash.next_events || []).filter(e => e.entry_deadline && daysUntil(e.entry_deadline) >= 0 && daysUntil(e.entry_deadline) <= 7).forEach(e =>
     notes.push(`Nennungsschluss „${esc(e.title)}“ am ${fmtDate(e.entry_deadline)}. <a class="btn sm" href="#/events/${e.id}">Ansehen</a>`));
-  if (dash.finance?.open) notes.push(`${dash.finance.open} offene Buchung(en) in den Finanzen. <a class="btn sm" href="#/finance">Ansehen</a>`);
   if (me.member_id === null && !me.is_admin) notes.push('Dein Zugang ist noch keinem Mitgliedseintrag zugeordnet. Das macht der Admin unter Konten.');
 
   setTimeout(() => dashMailTasks($('#dashTasks')), 0);
@@ -38,13 +36,8 @@ App.pages.dashboard = async (view) => {
   const num = (n, l) => `<div class="dash-num"><b>${n}</b><span>${l}</span></div>`;
   const none = t => `<div class="empty-s">${t}</div>`;
   const loading = '<p class="muted small">Lädt ...</p>';
-  const weekBookings = expandArena(bookings || [], week[0], week[6]);
-  const agendaItems = d => [
-    ...(dash.next_events || []).filter(e => e.date <= d && (e.end_date || e.date) >= d)
-      .map(e => `<a class="ev game" href="#/events/${e.id}" title="${esc(e.kind || '')}: ${esc(e.title)}">${e.time ? e.time + ' ' : ''}${esc(e.title)}</a>`),
-    ...weekBookings.filter(x => x.day === d).slice(0, 4)
-      .map(x => `<a class="ev" href="#/arena" title="${esc(x.place || '')}: ${esc(x.kind || '')}${x.title ? ', ' + esc(x.title) : ''}">${esc(x.start || '')} ${esc(x.kind || '')}</a>`),
-  ].join('');
+  const agendaItems = d => (dash.next_events || []).filter(e => e.date <= d && (e.end_date || e.date) >= d)
+    .map(e => `<a class="ev game" href="#/events/${e.id}" title="${esc(e.kind || '')}: ${esc(e.title)}">${e.time ? e.time + ' ' : ''}${esc(e.title)}</a>`).join('');
 
   // Alle Widgets: t = Titel, link = [Adresse, Text] oben rechts, body() = Inhalt, later(el) füllt nach, ok() = darf die Person es sehen
   const W = {
@@ -56,9 +49,6 @@ App.pages.dashboard = async (view) => {
       ? `${num(days === 0 ? 'heute' : days, days === 0 ? '' : days === 1 ? 'Tag' : 'Tage')}${rows([['Termin', esc(nextEv.title)], ['Datum', fmtDate(nextEv.date, true) + (nextEv.time ? ', ' + esc(nextEv.time) : '')],
           ['Art', esc(nextEv.kind || '-')], ['Nennungsschluss', nextEv.entry_deadline ? fmtDate(nextEv.entry_deadline) : '-']])}`
       : none('Kein Termin geplant.') },
-    arena: { t: 'Halle und Platz heute', w: 1, ok: () => belegung, link: ['#/arena', 'Belegung'], body: () => (dash.arena_today || []).length
-      ? rows(dash.arena_today.map(b => [`${esc(b.start || '')} bis ${esc(b.end || '')} <span class="muted small">${esc(b.place || '')}</span>`, esc(b.kind + (b.title ? ': ' + b.title : ''))]))
-      : `${none('Heute ist nichts eingetragen.')}${can('unterricht|stall|veranstaltungen', 2) ? '<a class="btn sm" href="#/arena">Belegung eintragen</a>' : ''}` },
     lessons: { t: 'Reitstunden heute', w: 1, ok: () => unterricht, link: ['#/lessons', 'Alle'], body: () => (dash.lessons_today || []).length
       ? rows(dash.lessons_today.map(l => [`<a href="#/lessons/${l.id}">${esc(l.name)}</a>`, esc([l.time, l.place, l.instructor].filter(Boolean).join(', '))]))
       : none('Heute keine festen Stunden.') },
@@ -74,12 +64,8 @@ App.pages.dashboard = async (view) => {
       c.members !== undefined ? ['Mitglieder (aktiv)', c.members] : null, c.waiting !== undefined ? ['Warteliste', c.waiting] : null,
       c.horses !== undefined ? ['Pferde im Stall', c.horses] : null, c.school_horses !== undefined ? ['davon Schulpferde', c.school_horses] : null,
       c.boxes_free !== undefined ? ['Freie Boxen', c.boxes_free] : null, c.lessons !== undefined ? ['Aktive Stunden und Kurse', c.lessons] : null].filter(Boolean)) },
-    finance: { t: 'Finanzen', w: 1, ok: () => !!dash.finance, link: ['#/finance', 'Buchungen'], body: () => rows([['Einnahmen ' + dash.finance.year, eur(dash.finance.income)],
-      ['Ausgaben ' + dash.finance.year, eur(dash.finance.expense)],
-      ['Saldo', eur(dash.finance.income - dash.finance.expense), `color:${dash.finance.income - dash.finance.expense < 0 ? 'var(--red-text)' : 'var(--ok)'}`],
-      ['Offene Buchungen', dash.finance.open]]) },
     calendar: { t: `Diese Woche <span>${fmtDate(monday)} bis ${fmtDate(week[6])}</span>`, name: 'Wochenkalender', w: 2, cls: 'dash-cal',
-      link: belegung ? ['#/arena', 'Hallenbelegung'] : ['#/events', 'Termine'], body: () =>
+      link: ['#/events', 'Termine'], body: () =>
       `<div class="dash-agenda">${week.map((d, i) => `<div class="ad${d === today ? ' today' : ''}"><div class="ad-d">${WDS[i]} ${d.slice(8, 10)}.${d === today ? ' heute' : ''}</div>${agendaItems(d)}</div>`).join('')}</div>` },
     contacts: { t: 'Neue Anfragen', w: 1, ok: () => contactsOk, link: ['#/contacts', 'Anfragen'], body: () => `<div data-fill>${loading}</div>`,
       later: async el => { const r = (await load('contact_requests', true)).filter(x => x.status === 'Neu');
@@ -95,7 +81,7 @@ App.pages.dashboard = async (view) => {
     quick: { t: 'Schnellzugriff', w: 1, body: () => `<div class="dash-quick">${tabChoices().filter(x => x.page !== 'dashboard').slice(0, 12).map(x => `<a href="${x.href}">${tabIcon(x.icon)}<span>${esc(x.full)}</span></a>`).join('')}</div>` },
   };
   Object.values(W).forEach(x => { x.name = x.name || x.t; });
-  const DEFAULT = ['events', 'arena', 'health', 'notes', 'lessons', 'fees', 'calendar', 'club', 'finance'];
+  const DEFAULT = ['events', 'health', 'notes', 'lessons', 'fees', 'calendar', 'club'];   // ausgebaut: arena, finance (gespeicherte Auswahlen ignorieren sie)
   const avail = k => W[k] && (!W[k].ok || W[k].ok());
   const layout = (Array.isArray(me.dash_layout) && me.dash_layout.length ? me.dash_layout : DEFAULT.map(k => ({ k, w: W[k].w }))).filter(x => avail(x.k));
   const kpis = [
@@ -103,7 +89,6 @@ App.pages.dashboard = async (view) => {
     c.horses !== undefined ? ['Pferde', c.horses, '#/horses'] : null,
     c.boxes_free !== undefined ? ['Freie Boxen', c.boxes_free, '#/boxes'] : null,
     unterricht ? ['Stunden heute', (dash.lessons_today || []).length, '#/lessons'] : null,
-    belegung ? ['Halle heute', (dash.arena_today || []).length, '#/arena'] : null,
     dash.fees_open ? ['Beiträge überfällig', dash.fees_open.overdue, '#/fees', dash.fees_open.overdue ? 'hot' : ''] : null,
     nextEv ? ['Nächster Termin', inDays(days), `#/events/${nextEv.id}`] : null,
   ].filter(Boolean).slice(0, 6).concat([['Hinweise', notes.length, '#/', notes.length ? 'hot' : '']]);   // höchstens 7 Zellen, Hinweise immer
@@ -111,8 +96,7 @@ App.pages.dashboard = async (view) => {
   view.innerHTML = `
     <div id="dashMaint"></div>
     <div class="dash-head"><div><h1>Übersicht</h1><div class="muted small">${fmtDate(dash.today, true)} | ${first}${me.groups?.length ? ' | ' + esc(me.groups.join(', ')) : ''}</div></div>
-      <div class="btn-row">${can('unterricht|stall|veranstaltungen', 2) ? '<a class="btn primary" href="#/arena">+ Halle belegen</a>' : ''}
-        ${can('stall', 2) ? '<a class="btn" href="#/horses">Pferde</a>' : ''}<button class="btn keep" id="dashEdit">Anpassen</button></div></div>
+      <div class="btn-row">${can('stall', 2) ? '<a class="btn" href="#/horses">Pferde</a>' : ''}<button class="btn keep" id="dashEdit">Anpassen</button></div></div>
     <section class="dash-kpis">${kpis.map(([l, v, href, cls]) => `<a href="${href}"><small>${esc(l)}</small><b class="${cls || ''}">${v ?? 0}</b></a>`).join('')}</section>
     <div id="dashTasks"></div>
     <section class="dash-grid">${layout.map(x => `<article class="card dash-w ${W[x.k].cls || ''}${x.w === 2 ? ' w2' : ''}${W[x.k].tall ? ' tall' : ''}" data-w="${x.k}">

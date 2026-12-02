@@ -1,5 +1,5 @@
 /* ====================================================================== */
-/* Unterricht: Reitstunden und Kurse mit Teilnehmenden und Anwesenheit, Hallen- und Platzbelegung */
+/* Unterricht: Reitstunden und Kurse mit Teilnehmenden und Anwesenheit */
 
 App.pages.lessons = async (view, args) => {
   await loadAll('members', 'horses');
@@ -72,41 +72,3 @@ async function lessonDetail(view, id, groups, parts) {
   draw();
 }
 const pName = p => fullName(byId(App.cache.members, p.member_id)) || p.name || '?';
-
-/* Hallen- und Platzbelegung: Wochenansicht je Ort, Buchung mit Prüfung auf Überschneidung im Server */
-App.pages.arena = async (view) => {
-  const rows = await load('arena_bookings', true);
-  const groups = can('unterricht') ? await load('lesson_groups') : [];
-  const ww = can('unterricht|stall|veranstaltungen', 2);
-  const today = todayStr();
-  let monday = App._arenaWeek || addDays(today, -((new Date(today + 'T12:00:00').getDay() + 6) % 7));
-  const draw = () => {
-    App._arenaWeek = monday;
-    const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(monday, i));
-    const items = expandArena(rows, days[0], days[6]);
-    const ps = places().length ? places() : [...new Set(rows.map(r => r.place).filter(Boolean))];
-    // feste Reitstunden als Hinweis (nur Anzeige, belegen die Halle erst als eigene Buchung)
-    const lessons = d => groups.filter(g => Number(g.active) !== 0 && g.weekday && Number(g.weekday) === ((new Date(d + 'T12:00:00').getDay() + 6) % 7) + 1
-      && (!g.start_date || g.start_date <= d) && (!g.end_date || g.end_date >= d));
-    const cls = k => ({ Sperrzeit: 'red', Unterricht: 'dark', Veranstaltung: 'warn', Pflege: '' }[k] ?? 'light');
-    view.innerHTML = `
-      <div class="page-head"><h1>Hallenbelegung<small>${fmtDate(days[0])} bis ${fmtDate(days[6])}</small></h1>
-        <div class="btn-row"><button class="btn" id="ar_prev">‹ Woche</button><button class="btn" id="ar_today">Heute</button><button class="btn" id="ar_next">Woche ›</button>
-          ${ww ? '<button class="btn primary" id="ar_new">+ Belegung</button>' : ''}</div></div>
-      ${ps.length ? '' : '<div class="card" style="margin-bottom:12px">Noch keine Orte eingetragen (Einstellungen > Reitbetrieb > Orte).</div>'}
-      <div class="arena-week">${days.map(d => `<div class="aw-day${d === today ? ' today' : ''}"><div class="aw-h"><b>${WD_S[new Date(d + 'T12:00:00').getDay()]}</b> ${fmtDate(d).slice(0, 6)}</div>
-        ${items.filter(x => x.day === d).map(x => `<button class="aw-ev ${cls(x.kind)}" data-b="${x.id}" title="${esc(x.notes || '')}"><b>${esc(x.start || '')} bis ${esc(x.end || '')}</b>
-          <span>${esc(x.place || '')}</span><small>${esc(x.kind || '')}${x.title ? ': ' + esc(x.title) : ''}${x.booked_by ? ' (' + esc(x.booked_by) + ')' : ''}${x.repeat_until ? ' ↻' : ''}</small></button>`).join('')}
-        ${lessons(d).map(g => `<a class="aw-ev hint-ev" href="#/lessons/${g.id}"><b>${esc(g.time || '')}</b><span>${esc(g.place || '')}</span><small>Stunde: ${esc(g.name || '')}</small></a>`).join('')}
-        </div>`).join('')}</div>
-      <p class="hint">↻ = wöchentliche Wiederholung. Gestrichelt: feste Reitstunden laut Stundenplan (nur Hinweis, für die Hallenbelegung als eigene Belegung „Unterricht“ eintragen).
-        Öffentlicher Hallenplan: ${App.settings.site_arena_public === '1' ? '<a href="/hallenplan" target="_blank" rel="noopener">an</a>' : 'aus (Webseite > Texte > Termine)'}.</p>`;
-    $('#ar_prev').onclick = () => { monday = addDays(monday, -7); draw(); };
-    $('#ar_next').onclick = () => { monday = addDays(monday, 7); draw(); };
-    $('#ar_today').onclick = () => { monday = addDays(today, -((new Date(today + 'T12:00:00').getDay() + 6) % 7)); draw(); };
-    const edit = async rec => { if (await editRecord('arena_bookings', F.arena_bookings, rec, { newTitle: 'Neue Belegung', editTitle: 'Belegung', allowWrite: ww })) App.pages.arena(view); };
-    if ($('#ar_new')) $('#ar_new').onclick = () => edit({ date: today < monday ? monday : today, kind: 'Buchung', place: ps[0] || '', public: 1 });
-    $$('[data-b]').forEach(b => b.onclick = () => edit(byId(rows, b.dataset.b)));
-  };
-  draw();
-};
