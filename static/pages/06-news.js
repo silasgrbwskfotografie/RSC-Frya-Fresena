@@ -46,7 +46,7 @@ App.pages.news = async (view) => {
 const BLOCK_TYPES = {
   p: { label: 'Absatz', fields: [['text', 'Text', 'area', 5]] },
   h: { label: 'Zwischentitel', fields: [['text', 'Zwischentitel', 'line']] },
-  quote: { label: 'Zitat', fields: [['text', 'Zitat', 'area', 3], ['by', 'Von wem (z. B. Maximilian Trant, Head Coach)', 'line']] },
+  quote: { label: 'Zitat', fields: [['text', 'Zitat', 'area', 3], ['by', 'Von wem (z. B. Name, Reitlehrerin)', 'line']] },
   list: { label: 'Liste', fields: [['items', 'Punkte (einer pro Zeile)', 'area', 4]] },
   highlight: { label: 'Hervorhebung', fields: [['text', 'Großer Satz, z. B. zum Abschluss', 'line']] },
   cta: { label: 'Farbiger Kasten mit Knopf (zusätzlich)', fields: [['text', 'Text im Kasten', 'area', 2], ['label', 'Knopf-Beschriftung', 'line'], ['link', 'Knopf-Link (z. B. /kontakt?anliegen=probestunde#formular)', 'line']] },
@@ -71,8 +71,8 @@ function htmlToArticle(html) {
     if (/^h[2-4]$/.test(tag)) return res.blocks.push({ t: 'h', text: txt(el) });
     if (tag === 'blockquote') { const by = el.querySelector('footer, cite'); const c = el.cloneNode(true); c.querySelector('footer, cite')?.remove(); return res.blocks.push({ t: 'quote', text: txt(c), by: txt(by) }); }
     if (tag === 'ul' || tag === 'ol') return res.blocks.push({ t: 'list', items: [...el.querySelectorAll('li')].map(txt).filter(Boolean) });
-    // Probetraining-Kasten und Fotohinweis setzt die Webseite unter jeden Artikel selbst, daher nicht als Block übernehmen
-    if ((tag === 'aside' || /cta/.test(cls)) && /probetraining/i.test(el.textContent)) return;
+    // Probestunden-Kasten und Fotohinweis setzt die Webseite unter jeden Artikel selbst, daher nicht als Block übernehmen
+    if ((tag === 'aside' || /cta/.test(cls)) && /probestunde|probereiten|probetraining/i.test(el.textContent)) return;
     if (tag === 'aside' || /cta/.test(cls)) { const a = el.querySelector('a'); const c = el.cloneNode(true); c.querySelectorAll('a').forEach(x => x.remove());
       return res.blocks.push({ t: 'cta', text: txt(c), label: txt(a), link: a?.getAttribute('href') || '' }); }
     if (tag === 'p') {
@@ -98,7 +98,7 @@ async function editArticle(rec) {
       if (fmt.value === 'Blöcke') body.value = '';
       const wrap = document.createElement('div');
       wrap.className = 'field full blk-editor';
-      wrap.innerHTML = `<label>Inhalt</label><div id="blk_list"></div>
+      wrap.innerHTML = `<label>Inhalt</label><div class="hint">Bitte keine Namen von Kindern und Jugendlichen.</div><div id="blk_list"></div>
         ${ro ? '' : `<div class="blk-add"><span class="muted small">Block hinzufügen:</span>${Object.entries(BLOCK_TYPES).map(([k, v]) => `<button type="button" class="btn sm" data-add="${k}">${esc(v.label)}</button>`).join('')}</div>
         <div class="blk-import"><button type="button" class="btn sm ghost" id="blk_imp">HTML-Datei einlesen</button><input type="file" id="blk_file" accept=".html,.htm,text/html" hidden>
           <span class="hint">Liest einen fertigen Artikel (z. B. eine Vorlage als .html) ein und zerlegt ihn in Blöcke. Überschrift und Vorspann werden mit übernommen, das Titelbild bitte oben unter „Foto“ wählen.</span></div>`}`;

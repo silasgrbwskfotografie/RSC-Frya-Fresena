@@ -3,6 +3,7 @@ Läuft auch automatisch bei jedem Push (GitHub Actions, .github/workflows/pruefe
 import base64
 import hashlib
 import os
+import re
 import sys
 import tempfile
 from datetime import date, timedelta
@@ -215,8 +216,23 @@ check("Zur Anmeldung" in website.render("termine", {**data, "events": [pev]}), "
 html = website.render("termine", {**data, "events": [{**pev, "file": "/bild/abc/plakat.jpg"}, {**pev, "id": pev["id"] + 1, "file": "/bild/abc/text.pdf"}]})
 check('<img src="/bild/abc/plakat.jpg"' in html and 'href="/bild/abc/text.pdf"' in html and '<img src="/bild/abc/text.pdf"' not in html, "Ausschreibungsbild in der Terminliste")
 
+# News: HTML-Filter, Blockprüfung, nur veröffentlichte Artikel ab ihrem Datum
+bad = ['<a href="javascript:alert(1)">x</a>', '<a href=" jav&#x09;ascript:alert(1)">x</a>', '<p onclick="x">a</p>', '<img src=x onerror=alert(1)>',
+       '<scr<script>ipt>alert(1)</script>', '<a href="//evil.org">x</a>', '<svg><a href="/ok">y</a></svg>', '<iframe src="https://x.org"></iframe>']
+out = "".join(website.clean_html(x) for x in bad)
+check(not re.search(r"<(script|img|svg|iframe)|on[a-z]+=|javascript|href=", out, re.I), "News HTML-Filter entfernt Gefährliches")
+check(website.clean_html('<a href="https://x.org">a</a><b>fett') == '<a href="https://x.org" target="_blank" rel="noopener">a</a><b>fett</b>', "News HTML-Filter lässt Erlaubtes")
+bl = server.article_blocks(json.dumps([{"t": "cta", "text": "a", "link": "javascript:x"}, {"t": "image", "src": "/media/../rsc.db"},
+                                       {"t": "x", "text": "?"}, {"t": "p", "text": "Hallo", "evil": "1"}]), "k")
+check(bl == [{"t": "cta", "text": "a", "label": "", "link": ""}, {"t": "p", "text": "Hallo"}], "News Blöcke geprüft")
+with server.db() as conn:
+    for t, st, dt in (("Online", "Veröffentlicht", d(0)), ("Entwurf", "Entwurf", d(0)), ("Geplant", "Veröffentlicht", d(3))):
+        conn.execute("INSERT INTO articles (title, status, date, format, body, notes) VALUES (?, ?, ?, 'Text', 'Text', 'geheim')", (t, st, dt))
+arts = server.public_articles()
+check([a["title"] for a in arts] == ["Online"] and "geheim" not in str(arts), "News nur veröffentlicht, ohne Notizen")
+check("Online" in website.render("news-artikel", {**data, "article": arts[0]}), "News-Artikel")
+
 # Hub ohne Inline-Handler und Inline-Skripte (strenge CSP), Klicks nur über data-do
-import re  # noqa: E402
 for f in [ROOT / "static" / "index.html", *sorted((ROOT / "static").glob("*.js")), *sorted((ROOT / "static" / "pages").glob("*.js"))]:
     t = f.read_text(encoding="utf-8")
     check(not re.search(r"""[\s"'`]on(click|submit|change|input|load|error|key\w+|mouse\w+|focus|blur)\s*=\s*["'`]""", t), f"keine Inline-Handler in {f.name}")

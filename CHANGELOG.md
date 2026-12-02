@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.7.2
+
+- News: Hinweis „Bitte keine Namen von Kindern und Jugendlichen“ steht jetzt auch im Block-Editor (vorher nur beim ausgeblendeten Textfeld).
+- News: Reste aus der Vorlage entfernt (Beispielname beim Zitat, HTML-Import erkennt den Probestunden-Kasten).
+- Selbsttests für den HTML-Filter, die Blockprüfung und dass nur veröffentlichte Artikel ohne Notizen erscheinen.
+
 ## 1.7.1
 
 - Termine: Ist die Ausschreibung ein Bild, steht es direkt beim Termin (Liste unter Termine und Seite mit Anmeldung), Klick öffnet es groß. PDFs bleiben ein Link.
