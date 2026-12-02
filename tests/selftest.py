@@ -186,6 +186,33 @@ check("Beitrittsantrag" in html and "Protokoll" not in html and 'formular.docx" 
 check("Beitrittsantrag" in website.render("mitgliedschaft", {**data, "documents": docs}) and "Formular<" not in website.render("mitgliedschaft", {**data, "documents": docs}),
       "Mitgliedschaft zeigt nur Kategorie Mitgliedschaft")
 
+# Termine: Anmeldung über die Webseite, erst mit Passwort, ab Tag X für alle, solange Plätze frei sind
+d = lambda n: (date.today() + timedelta(days=n)).isoformat()
+with server.db() as conn:
+    eid = conn.execute("INSERT INTO events (title, date, public, signup_on, max_entries, signup_password, open_date) VALUES ('Lehrgang', ?, 1, 1, 2, 'Pferd', ?)",
+                       (d(20), d(10))).lastrowid
+    ev_row = lambda: conn.execute("SELECT * FROM events WHERE id=?", (eid,)).fetchone()
+    check(server.event_signup_state(conn, ev_row())["state"] == "intern", "Termin vor Tag X nur mit Passwort")
+    check(server.event_signup_state(conn, ev_row(), today=d(10))["state"] == "offen", "Termin ab Tag X für alle")
+    check(server.event_signup_state(conn, ev_row(), today=d(21))["state"] == "zu", "Termin nach dem Datum zu")
+form = {"name": "Mia", "email": "mia@example.org", "consent": "1"}
+check(server.event_signup(eid, form) == "passwort" and server.event_signup(eid, {**form, "password": "falsch"}) == "passwort", "Termin falsches Passwort")
+check(server.event_signup(eid, {**form, "email": "kaputt"}) == "fehler", "Termin ohne gültige E-Mail")
+check(server.event_signup(eid, {**form, "password": " Pferd "}) == "ok", "Termin mit Passwort angemeldet")
+with server.db() as conn:
+    conn.execute("UPDATE events SET open_date=? WHERE id=?", (d(0), eid))
+check(server.event_signup(eid, form) == "ok" and server.event_signup(eid, form) == "voll", "Termin ab Tag X ohne Passwort, dann ausgebucht")
+pev = next(x for x in server.public_events() if x["id"] == eid)
+check(pev["signup"]["state"] == "voll" and "Pferd" not in str(server.public_events()), "Öffentliche Termine ohne Passwort")
+with server.db() as conn:
+    r = conn.execute("SELECT source, email, status FROM event_entries WHERE event_id=?", (eid,)).fetchall()
+check(len(r) == 2 and all(x["source"] == "Webseite" and x["email"] == "mia@example.org" for x in r), "Termin-Anmeldungen gespeichert")
+html = website.render("termin", {**data, "event": {**pev, "signup": {"state": "intern", "free": 1, "open_date": d(10)}}})
+check('name="password"' in html and "für alle ab" in html and 'action="/termine/' in html and "data-pow" in html, "Terminseite mit Passwortfeld")
+html = website.render("termin", {**data, "event": pev})
+check("Ausgebucht" in html and "<form class=\"contact\"" not in html, "Terminseite ausgebucht ohne Formular")
+check("Zur Anmeldung" in website.render("termine", {**data, "events": [pev]}), "Terminliste mit Link zur Anmeldung")
+
 # Hub ohne Inline-Handler und Inline-Skripte (strenge CSP), Klicks nur über data-do
 import re  # noqa: E402
 for f in [ROOT / "static" / "index.html", *sorted((ROOT / "static").glob("*.js")), *sorted((ROOT / "static" / "pages").glob("*.js"))]:

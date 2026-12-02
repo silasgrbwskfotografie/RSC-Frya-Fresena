@@ -87,6 +87,10 @@ Wenn du uns über das Kontaktformular schreibst, verarbeiten wir dein Anliegen (
 
 Rechtsgrundlage ist deine Einwilligung, die du im Formular erteilst (Art. 6 Abs. 1 lit. a DSGVO), bei Anfragen zu Mitgliedschaft, Reitunterricht oder Einstellplatz außerdem die Anbahnung eines Vertragsverhältnisses (Art. 6 Abs. 1 lit. b DSGVO). Du kannst die Einwilligung jederzeit per E-Mail widerrufen. Wir löschen die Anfrage, wenn sie erledigt ist, [spätestens nach ... Monaten], soweit keine gesetzlichen Aufbewahrungspflichten bestehen.
 
+## Anmeldung zu Terminen
+
+Bei manchen Terminen (zum Beispiel Lehrgänge oder Turniere) kannst du dich über die Webseite anmelden. Dafür verarbeiten wir deinen Namen, deine E-Mail-Adresse, freiwillig Telefonnummer, Pferd, Prüfung oder Gruppe und deine Nachricht. Die Anmeldung landet bei den zuständigen Personen im Verein, du bekommst eine Bestätigung per E-Mail (nur Termin und Ort, ohne deine Angaben). Rechtsgrundlage ist die Durchführung der Veranstaltung auf deine Anfrage (Art. 6 Abs. 1 lit. b DSGVO) und deine Einwilligung im Formular (Art. 6 Abs. 1 lit. a DSGVO). Anmeldungen von Personen, die nicht Mitglied sind, löschen wir automatisch 12 Monate nach dem Termin.
+
 ## Anmeldung zum Probereiten
 
 Wählst du beim Anliegen Probestunde einen freien Termin, bist du direkt angemeldet. Dafür verarbeiten wir zusätzlich das gewählte Angebot, Datum und Uhrzeit. Eine E-Mail-Adresse ist dann Pflicht, weil wir dir den Termin per E-Mail bestätigen (nur Termin und Ort, ohne deine Nachricht). Rechtsgrundlage ist die Anbahnung eines Vertragsverhältnisses (Art. 6 Abs. 1 lit. b DSGVO) und deine Einwilligung im Formular (Art. 6 Abs. 1 lit. a DSGVO). Die Anmeldung löschen wir automatisch 12 Monate nach dem Termin, wenn daraus keine Mitgliedschaft entsteht.
@@ -133,4 +137,5 @@ Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren. Fü
 OLD_LEGAL_DATENSCHUTZ = {
     "5eb60a1437e35a5a93416ff8e0bbd78b6be1f47c600e693c03bd29f878f5af5b",   # 1.0 bis 1.2
     "77b77003d1890c31c834917ae8c02e3b43f5c883c8b3d877ee225ed675cfe766",   # 1.3 bis 1.4
+    "861ae2d9fcf9f04d1222619b804fd1978eee30ef9b363e1cc87c63a9ca566da0",   # 1.5 bis 1.6
 }

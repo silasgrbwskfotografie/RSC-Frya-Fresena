@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.7
+
+- Termine mit Anmeldung über die Webseite: im Hub beim Termin „Anmeldung über die Webseite“ einschalten. Formular unter /termine/<Nummer>
+  (Name, E-Mail, optional Telefon, Pferd, Prüfung oder Gruppe, Nachricht), mit Mensch-Abfrage und Bestätigung per E-Mail. Die Anmeldung
+  landet als Nennung beim Termin (Quelle „Webseite“), dazu Mail an die Kontaktadresse und Benachrichtigung „Anmeldung zu einem Termin“.
+- Interne Anmeldung zuerst: mit „Passwort für Mitglieder“ geht die Anmeldung nur mit Passwort. Ab „Für alle offen ab (Tag X)“ ist sie
+  automatisch für alle offen, solange Plätze frei sind. Ausgebucht oder nach dem Anmeldeschluss ist das Formular zu.
+- Anmeldungen von außen (ohne Mitglied) werden 12 Monate nach dem Termin gelöscht. Datenschutzerklärung ergänzt (unveränderte alte Fassung wird ersetzt).
+
 ## 1.6
 
 - Dokumente: neue Hub-Seite „Dokumente“ (für alle im Hub lesbar, pflegen mit Schreibrecht Verein oder Medien). Jedes Dokument hat Titel, Kategorie,

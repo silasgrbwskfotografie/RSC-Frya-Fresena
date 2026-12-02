@@ -392,8 +392,54 @@ def event_row(ev, full=False):
         extra = (paragraphs(ev["description"]) if ev.get("description") else "") + (f'<p class="small">{"<br>".join(bits)}</p>' if bits else "")
         if ev.get("file"):
             extra += f'<p><a class="more" href="{e(ev["file"])}" target="_blank" rel="noopener">Ausschreibung ansehen</a></p>'
+        if ev.get("signup") and full != "seite":
+            extra += f'<p class="signup-state">{signup_text(ev["signup"])} <a class="more" href="/termine/{ev["id"]}#anmelden">Zur Anmeldung</a></p>'
     return (f'<article class="event reveal" id="termin-{ev["id"]}">{badge}<div class="ev-text"><p class="ev-meta">{e(event_when(ev))}'
             f'{f" · {e(meta)}" if meta else ""}</p><h3>{e(ev["title"])}</h3>{extra}</div></article>')
+
+
+def signup_text(s):
+    """Stand der Anmeldung zu einem Termin (aus event_signup_state im Server)."""
+    free = f", noch {s['free']} {'Platz' if s['free'] == 1 else 'Plätze'} frei" if s.get("free") else ""
+    if s["state"] == "intern":
+        when = f", für alle ab {e(fmt_date(s['open_date']))}" if s.get("open_date") else ""
+        return f"<b>Anmeldung zuerst für Mitglieder</b> (mit Passwort){when}{free}."
+    if s["state"] == "offen":
+        return f"<b>Anmeldung offen</b>{free}."
+    if s["state"] == "voll":
+        return "<b>Ausgebucht.</b>"
+    return "<b>Anmeldeschluss vorbei.</b>"
+
+
+def page_event(info, ev, sent=None):
+    """Einzelner Termin mit Anmeldeformular (/termine/<id>). Passwortfeld nur vor Tag X."""
+    s = ev["signup"]
+    msgs = {"ok": '<p class="msg ok">Danke! Deine Anmeldung ist angekommen. Die Bestätigung kommt per E-Mail.</p>',
+            "fehler": '<p class="msg err">Das hat nicht geklappt. Bitte prüfe deine Angaben und versuche es noch einmal.</p>', "mensch": POW_MSG,
+            "passwort": '<p class="msg err">Das Passwort stimmt nicht. Es gibt es im Verein, ab dem genannten Tag geht es auch ohne.</p>',
+            "voll": '<p class="msg err">Leider sind inzwischen alle Plätze vergeben.</p>',
+            "zu": '<p class="msg err">Der Anmeldeschluss ist vorbei.</p>'}
+    form = ""
+    if s["state"] in ("offen", "intern"):
+        pw = ('<label>Passwort für Mitglieder<input name="password" type="password" required maxlength="100" autocomplete="off"></label>'
+              if s["state"] == "intern" else "")
+        form = f"""<form class="contact" method="post" action="/termine/{ev["id"]}">
+      <div class="row2"><label>Name<input name="name" required maxlength="100" autocomplete="name"></label>
+        <label>Telefon (optional)<input name="phone" maxlength="40" autocomplete="tel"></label></div>
+      <label>E-Mail<input name="email" type="email" required maxlength="150" autocomplete="email"></label>
+      <div class="row2"><label>Pferd (optional)<input name="horse_name" maxlength="100"></label>
+        <label>Prüfung oder Gruppe (optional)<input name="class" maxlength="100"></label></div>
+      <label>Nachricht (optional)<textarea name="message" rows="4" maxlength="1000"></textarea></label>
+      {pw}
+      <label class="hp" aria-hidden="true">Bitte leer lassen<input name="website" tabindex="-1" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" name="consent" value="1" required> <span>Ich bin einverstanden, dass meine Angaben für die Anmeldung gespeichert werden. Mehr in der <a href="/datenschutz">Datenschutzerklärung</a>.</span></label>
+      {POW_BOX}
+      <p class="small muted">Bei Kindern und Jugendlichen melden bitte die Eltern an.</p>
+      <button class="btn dark" type="submit">Anmelden</button>
+    </form>"""
+    body = f"""<section class="wrap narrow legal"><p><a class="more" href="/termine">Alle Termine</a></p><div class="events">{event_row(ev, "seite")}</div></section>
+<section class="wrap narrow" id="anmelden">{section_head("Anmeldung", ev["title"])}<p class="signup-state">{signup_text(s)}</p>{msgs.get(sent, "")}{form}</section>"""
+    return layout("termine", ev["title"], f"Anmeldung: {ev['title']}", body, info, noindex=True)
 
 
 def fee_rows(fees):
@@ -1028,6 +1074,8 @@ def render_page(slug, data, sent, site):
         return page_membership(info, data.get("fees") or [], data.get("membership_form") or "", data.get("documents") or [])
     if slug == "downloads":
         return page_downloads(info, data.get("documents") or [])
+    if slug == "termin" and data.get("event"):
+        return page_event(info, data["event"], sent)
     if slug == "news":
         return page_news(info, data.get("articles") or [])
     if slug == "news-artikel" and data.get("article"):

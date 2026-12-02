@@ -39,6 +39,8 @@ Betreiber: Silas (Admin). Sprache der Oberfläche, Texte und Antworten: **Deutsc
   Texte: Einstellungen `site_*` (`DEFAULT_SETTINGS`, leer = Platzhalter), Listen als Zeilen „links | rechts“ (`pairs()`: Vorstand, Angebote, Preise).
   Neue Standardtexte für bestehende Server: `SITE_TEXTS_VERSION` erhöhen (füllt nur leere Felder).
   Kontaktformular `POST /kontakt` -> `contact_requests` (Anliegen `CONTACT_TOPICS` in server.py, website.py und `01-grundlagen.js` gleich halten, Vorauswahl `?anliegen=probestunde|mitgliedschaft|einstellplatz|frage`).
+  Termin-Anmeldung: `events.signup_on`, `signup_password` (nur `WRITE_FIELDS`), `open_date` (Tag X), Zustand `event_signup_state` (zu, voll, intern, offen),
+  speichern `event_signup` -> `event_entries` (Quelle Webseite), Seite `/termine/<id>` (`page_event`), Löschung 12 Monate nach dem Termin.
   Dokumente: Tabelle `documents` (Bereich verein|medien schreiben, `SHARED_READ`), Hub-Seite `34-dokumente.js`, öffentliche über `public_documents`
   auf `/downloads` (`page_downloads`) und Kategorie Mitgliedschaft auf `/mitgliedschaft`. Öffentlich erlaubte Dateiarten `PUBLIC_FILE_EXT` (Office nur als Download).
   Probereiten: Anliegen Probestunde mit Termin (`trial_pick` in website.py, `trial_book`) -> `trial_signups` (Bereich unterricht|mitglieder), Angebote und Zeiten

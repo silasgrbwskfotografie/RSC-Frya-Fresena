@@ -51,7 +51,7 @@ import urllib.error
 
 import website   # öffentliche Webseite (website.py, gleiche Ordnerebene)
 
-VERSION = "1.6"
+VERSION = "1.7"
 APP_NAME = "RSC Frya Fresena Hub"
 ENV = os.environ.get
 HOST = ENV("TMH_HOST", "127.0.0.1")
@@ -329,6 +329,9 @@ TABLES = {
         "file": "TEXT",                            # Ausschreibung aus der Mediathek (/media/...)
         "public": "INTEGER DEFAULT 1",             # auf der Webseite unter Termine
         "notes": "TEXT",
+        "signup_on": "INTEGER DEFAULT 0",          # 1 = Anmeldung über die Webseite (/termine/<id>)
+        "signup_password": "TEXT",                 # Passwort für die interne Anmeldung (leer = gleich für alle offen), nur mit Schreibrecht sichtbar
+        "open_date": "TEXT",                       # Tag X: ab hier für alle offen, wenn noch Plätze frei sind (leer = nur mit Passwort)
     },
     "event_entries": {                          # Nennungen und Teilnehmende mit Ergebnis
         "event_id": "INTEGER",
@@ -343,6 +346,10 @@ TABLES = {
         "result": "TEXT",                          # Platzierung
         "score": "TEXT",                           # Wertnote, Punkte, Zeit
         "notes": "TEXT",
+        "email": "TEXT",                           # Anmeldung über die Webseite: Kontakt der Person
+        "phone": "TEXT",
+        "message": "TEXT",
+        "source": "TEXT",                          # "Webseite" = selbst angemeldet (Löschung 12 Monate nach dem Termin, wenn kein Mitglied)
     },
     "event_helpers": {                          # Helferplan einer Veranstaltung
         "event_id": "INTEGER",
@@ -515,7 +522,7 @@ AREA_FIELDS = {"members": ("birthdate", "email", "phone", "street", "zip", "city
                            "fee_type_id", "family", "notes", "work_hours_due"),
                "horses": ("ueln", "owner", "owner_member_id", "notes")}
 # Kontaktdaten: nur mit Schreibrecht im Bereich der Tabelle sichtbar
-WRITE_FIELDS = {"boarding_contracts": ("email", "phone")}
+WRITE_FIELDS = {"boarding_contracts": ("email", "phone"), "events": ("signup_password",)}
 # Tabellen, die überhaupt nur mit Schreibrecht im Bereich lesbar sind
 WRITE_ONLY_TABLES = set()
 # Felder, die nur der Server setzt (beim Speichern über die API verworfen)
@@ -1572,12 +1579,72 @@ def public_documents():
     return out
 
 
+def event_signup(eid, f):
+    """Anmeldung zu einem Termin über die Webseite (Mensch-Abfrage und Begrenzung prüft der Aufrufer). f: Formularfelder.
+    Gibt den Wert für ?gesendet= zurück und verschickt Bestätigung, Mail an die Kontaktadresse und Benachrichtigung."""
+    name, email, phone = f.get("name", "")[:100], f.get("email", "")[:150], f.get("phone", "")[:40]
+    horse, cls, msg = f.get("horse_name", "")[:100], f.get("class", "")[:100], f.get("message", "")[:1000]
+    if not name or f.get("consent") != "1" or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return "fehler"
+    now = datetime.now().isoformat(timespec="seconds")
+    with db() as conn:   # db() hält DB_LOCK: Plätze zählen und eintragen ohne Lücke dazwischen
+        r = conn.execute("SELECT * FROM events WHERE id=? AND public=1", (eid,)).fetchone()
+        st = event_signup_state(conn, r) if r else None
+        if not st or st["state"] in ("zu", "voll"):
+            return (st or {}).get("state") or "fehler"
+        if st["state"] == "intern" and not hmac.compare_digest((f.get("password") or "").strip().encode(), (r["signup_password"] or "").strip().encode()):
+            return "passwort"
+        rid = conn.execute("INSERT INTO event_entries (event_id, name, horse_name, class, status, email, phone, message, source, created_at, updated_at) "
+                           "VALUES (?, ?, ?, ?, 'gemeldet', ?, ?, ?, 'Webseite', ?, ?)", (eid, name, horse, cls, email, phone, msg, now, now)).lastrowid
+        audit(conn, "Webseite", "neu", "event_entries", rid, name, {"Termin": ["", r["title"] or ""]})
+        to = get_setting(conn, "site_contact_email") or ""
+        club = get_setting(conn, "club_name") or "RSC Frya Fresena"
+    when = fmt_day(r["date"]) + (f" um {r['time']} Uhr" if r["time"] else "")
+    text = (f"Anmeldung über die Webseite: {r['title']} ({when})\n\nName: {name}\nE-Mail: {email}\nTelefon: {phone or '-'}\n"
+            + (f"Pferd: {horse}\n" if horse else "") + (f"Prüfung/Gruppe: {cls}\n" if cls else "") + (f"\n{msg}" if msg else ""))
+    cfg = smtp_config()
+    if cfg["smtp_host"]:
+        from email.utils import formataddr
+        reply = formataddr((re.sub(r"[\r\n\"<>]", " ", name).strip(), email))
+        # Bestätigung nur mit Termin und Ort, ohne Formularinhalte (sonst ließe sich das Formular für Spam an fremde Adressen nutzen)
+        body = (f"Hallo,\n\ndanke für deine Anmeldung beim {club}.\n\nTermin: {r['title']}\nWann: {when}\n" + (f"Ort: {r['place']}\n" if r["place"] else "")
+                + "\nDie Anmeldung ist eingegangen, wir melden uns, falls noch etwas fehlt. Kannst du doch nicht? Dann antworte einfach kurz auf diese Mail.\n\nViele Grüße\n" + club)
+
+        def deliver():
+            if to:
+                send_mail(cfg, to, f"Anmeldung: {name} ({r['title']})", text, footer=False, headers={"Reply-To": reply})
+            send_mail(cfg, email, f"Deine Anmeldung beim {club}", body, footer=False, headers={"Reply-To": to})
+        threading.Thread(target=deliver, daemon=True).start()
+    notify_async("event_signup", f"Anmeldung: {name} ({r['title']})", text + "\n\nIm Hub unter Veranstaltungen > Turniere & Lehrgänge.")
+    return "ok"
+
+
 def public_fees():
     """Beitragsarten mit Freigabe (Webseite > Mitgliedschaft)."""
     with db() as conn:
         rows = conn.execute("SELECT * FROM fee_types WHERE active=1 AND public=1 ORDER BY IFNULL(sort,0), name COLLATE NOCASE").fetchall()
     return [{"name": r["name"] or "", "amount": r["amount"], "interval": r["interval"] or "", "admission_fee": r["admission_fee"],
              "age_from": r["age_from"], "age_to": r["age_to"], "description": (r["description"] or "")[:500]} for r in rows if r["name"]]
+
+
+def event_signup_state(conn, r, today=None):
+    """Anmeldung zu einem Termin über die Webseite: None (keine), "zu" (Schluss vorbei), "voll", "intern" (nur mit Passwort, vor Tag X) oder "offen".
+    Ab Tag X (open_date) gilt das Passwort nicht mehr, sofern noch Plätze frei sind. Dazu freie Plätze (None = unbegrenzt) und Tag X."""
+    if not r["signup_on"]:
+        return None
+    today = today or date.today().isoformat()
+    last = r["entry_deadline"] or r["date"] or ""
+    n = conn.execute("SELECT COUNT(*) FROM event_entries WHERE event_id=? AND IFNULL(status, '') != 'abgesagt'", (r["id"],)).fetchone()[0]
+    free = max(0, r["max_entries"] - n) if r["max_entries"] else None
+    if last and today > last:
+        state = "zu"
+    elif free == 0:
+        state = "voll"
+    elif (r["signup_password"] or "").strip() and not (r["open_date"] and today >= r["open_date"]):
+        state = "intern"
+    else:
+        state = "offen"
+    return {"state": state, "free": free, "open_date": r["open_date"] or ""}
 
 
 def public_events():
@@ -1587,7 +1654,8 @@ def public_events():
     with db() as conn:
         rows = conn.execute("SELECT * FROM events WHERE public=1 AND IFNULL(date,'') != '' AND IFNULL(end_date, date) >= ? "
                             "ORDER BY date, time", (since,)).fetchall()
-    return [{"id": r["id"], "title": r["title"] or "", "kind": r["kind"] or "", "date": r["date"], "end_date": r["end_date"] or "",
+        signup = {r["id"]: event_signup_state(conn, r) for r in rows}
+    return [{"id": r["id"], "signup": signup[r["id"]], "title": r["title"] or "", "kind": r["kind"] or "", "date": r["date"], "end_date": r["end_date"] or "",
              "time": r["time"] or "", "place": r["place"] or "", "description": (r["description"] or "")[:3000],
              "entry_deadline": r["entry_deadline"] or "", "price": (r["price"] or "")[:60], "file": public_file(r["file"], key)}
             for r in rows if r["title"]]
@@ -1922,6 +1990,7 @@ def website_overview(text_keys):
 NOTIFY_KINDS = {
     "contact_request": ("Neue Anfrage über das Kontaktformular der Webseite", ("mitglieder", "verein", "unterricht", "stall")),
     "trial_signup": ("Neue Anmeldung zum Probereiten", ("unterricht", "mitglieder")),
+    "event_signup": ("Neue Anmeldung zu einem Termin über die Webseite", ("veranstaltungen",)),
     "horse_health": ("Pferde: Impfung, Hufschmied, Wurmkur oder Tierarzt steht an", ("stall",)),
     "event_deadline": ("Veranstaltungen: Nennungsschluss und Termin naht (7 und 1 Tag vorher)", ("veranstaltungen",)),
     "contract_end": ("Stall: Einstellervertrag endet in 30 Tagen", ("stall",)),
@@ -3793,7 +3862,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.redirect("/newsletter?gesendet=abgemeldet")
                 return self.send_site("newsletter", nl={"mode": "unsub", "token": p[2][:80], "valid": bool(sid)})
             return self.send_site("404", 404)
-        if head == "kontakt" and method == "POST" and len(p) == 1 and self.maint_blocks():
+        if head in ("kontakt", "termine") and method == "POST" and self.maint_blocks():
             try:   # Wartungsmodus: Formulare der Webseite nehmen nichts an
                 self.read_body(20000)
             except PayloadTooLarge:
@@ -3801,6 +3870,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.redirect("/")
         if head == "kontakt" and method == "POST":
             return self.public_contact()
+        if head == "termine" and len(p) == 2 and re.fullmatch(r"\d{1,9}", p[1]) and method in ("GET", "POST"):   # Termin mit Anmeldung
+            ev = next((x for x in public_events() if x["id"] == int(p[1]) and x["signup"]), None)
+            if method == "GET":
+                return self.send_site("termin", event=ev) if ev else self.send_site("404", 404)
+            return self.public_event_signup(int(p[1]))
         if method == "GET" and p in (["sitemap.xml"], ["robots.txt"]):
             with db() as conn:
                 noindex = get_setting(conn, "site_noindex") == "1"
@@ -3900,7 +3974,7 @@ class Handler(BaseHTTPRequestHandler):
         st, staff = self.maint_view()
         return st["maint_on"] == "1" and not staff
 
-    def send_site(self, slug, status=200, article=None, nl=None):
+    def send_site(self, slug, status=200, article=None, nl=None, event=None):
         """Seite der öffentlichen Webseite aus den öffentlichen Daten bauen."""
         st, staff = self.maint_view()
         on = st["maint_on"] == "1"
@@ -3922,7 +3996,7 @@ class Handler(BaseHTTPRequestHandler):
                 "fees": public_fees() if slug == "mitgliedschaft" else [],
                 "events": public_events() if slug in ("", "termine") else [],
                 "arena": public_arena() if slug == "hallenplan" else [],
-                "trial": public_trial() if slug == "kontakt" else {},
+                "trial": public_trial() if slug == "kontakt" else {}, "event": event,
                 "documents": public_documents() if slug in ("downloads", "mitgliedschaft") else [],
                 "membership_form": public_file(info.get("site_membership_form"), share_key()) if slug == "mitgliedschaft" else ""}
         if slug == "links":
@@ -4188,6 +4262,21 @@ class Handler(BaseHTTPRequestHandler):
             threading.Thread(target=deliver, daemon=True).start()
         notify_async("contact_request", f"Neue Anfrage von {name}", text + "\n\nIm Hub unter Mitglieder > Anfragen.")
         return back("ok")
+
+    def public_event_signup(self, eid):
+        back = lambda res: self.redirect(f"/termine/{eid}?gesendet={res}#anmelden")
+        try:
+            raw = self.read_body(20000).decode("utf-8")
+        except (PayloadTooLarge, UnicodeDecodeError):
+            return back("fehler")
+        f = {k: (v[0] or "").strip() for k, v in parse_qs(raw).items()}
+        if f.get("website"):                       # verstecktes Feld: nur Bots füllen es aus
+            return back("ok")
+        if not pow_ok(f.get("pow")):
+            return back("mensch")
+        if not reset_rate_ok("ip", "termin:" + self.client_ip()):   # auch gegen Passwort-Raten
+            return back("fehler")
+        return back(event_signup(eid, f))
 
     def trial_book(self, termin, name, parent, email, phone, age, exp, msg):
         """Probereiten über das Kontaktformular: Termin prüfen (nur freie aus trial_slots), Anmeldung speichern, Bestätigung an die Person
@@ -6189,6 +6278,9 @@ def cleanup_loop():
                              ((datetime.now() - timedelta(days=AUDIT_KEEP_DAYS)).isoformat(timespec="seconds"),))
                 conn.execute("DELETE FROM trial_signups WHERE IFNULL(slot_date, '') != '' AND slot_date < ?",
                              ((date.today() - timedelta(days=365)).isoformat(),))   # Probereiten: 12 Monate nach dem Termin (Datenschutzerklärung)
+                conn.execute("DELETE FROM event_entries WHERE source='Webseite' AND IFNULL(member_id, 0) = 0 AND event_id IN "
+                             "(SELECT id FROM events WHERE IFNULL(end_date, date) < ?)",
+                             ((date.today() - timedelta(days=365)).isoformat(),))   # Anmeldungen von außen: 12 Monate nach dem Termin
             for f in DATA.glob("_umzug_*"):   # nicht abgeholte Umzugsdateien nach einer Stunde löschen
                 if time.time() - f.stat().st_mtime > 3600:
                     f.unlink(missing_ok=True)

@@ -57,6 +57,8 @@ for path in ("/", "/verein", "/reitunterricht", "/pferde", "/anlage", "/termine"
     check(b"noindex" in b, f"Webseite {path} noindex (Standard)")
 st, h, b = req("/hallenplan")
 check(st == 404, "Hallenplan ohne Freigabe nicht öffentlich")
+st, h, b = req("/termine/999999")
+check(st == 404, "Termin ohne Anmeldung nicht erreichbar")
 st, h, b = req("/robots.txt")
 check(st == 200 and b"Disallow: /\n" in b and b"Allow: /\n" not in b, "robots.txt sperrt alles (Standard)")
 st, h, b = req("/hub")
